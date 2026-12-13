@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh run watch *)",
+      "Bash(gh search prs *)",
+      "Bash(make)",
+      "Bash(make help)",
+      "Bash(make status)",
+      "Bash(make what-next-inputs)",
+      "Bash(make sync DRY=1)",
+      "Bash(DRY=1 make sync)",
+      "Bash(make clean-merged DRY=1)",
+      "Bash(DRY=1 make clean-merged)",
+      "Bash(make board-sync DRY=1)",
+      "Bash(DRY=1 make board-sync)",
+      "Bash(make prune DRY=1)",
+      "Bash(DRY=1 make prune)"
+    ]
+  }
+}

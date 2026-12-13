@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Print a repo's default branch name, without the remote prefix. Read-only: it uses
+# the local origin/HEAD, else asks GitHub. Exits 1 when unknown (for example, an empty remote).
+# Usage: bin/default-branch REPO
+set -euo pipefail
+
+repo=${1:-.}
+if ref=$(git -C "$repo" symbolic-ref --short -q refs/remotes/origin/HEAD); then
+  echo "${ref#origin/}"
+  exit 0
+fi
+url=$(git -C "$repo" remote get-url origin)
+name=$(gh repo view "$url" --json defaultBranchRef -q '.defaultBranchRef.name // empty' 2>/dev/null || true)
+[ -n "$name" ] || exit 1
+echo "$name"

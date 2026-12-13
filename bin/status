@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# One line per repo: branch, ahead/behind its upstream, dirty file count, worktree count.
+# Read-only (no index refresh).
+# Usage: bin/status REPO...
+set -euo pipefail
+
+for repo in "$@"; do
+  st=$(git -C "$repo" --no-optional-locks status --porcelain=v2 --branch)
+  branch=$(awk '/^# branch.head /{print $3}' <<<"$st")
+  ab=$(awk '/^# branch.ab /{print $3 "/" $4}' <<<"$st")
+  dirty=$(grep -vc '^#' <<<"$st" || true)
+  worktrees=$(git -C "$repo" worktree list | wc -l | tr -d ' ')
+  printf '%-24s %-40s %-12s dirty=%-4s worktrees=%s\n' \
+    "$repo" "$branch" "${ab:-no-upstream}" "$dirty" "$worktrees"
+done

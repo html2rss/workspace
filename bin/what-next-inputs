@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Compact markdown of the repo and board signals behind a weekly "what next" review.
+# Issues, PRs and the board come from `gh`; commits from local origin refs (as of the last fetch).
+# Activity window: 7 days. Commit-type baseline: the 21 days before those (no overlap).
+# A failed `gh` call aborts the script; a hit result cap prints as ">=N". Read-only.
+# Usage: bin/what-next-inputs
+set -euo pipefail
+
+owner=html2rss
+board=3
+repos=(workspace html2rss html2rss-configs html2rss-web html2rss.github.io botasaurus-scrape-api .github)
+cap=200
+
+bin=$(cd "$(dirname "$0")" && pwd)
+top=$(git -C "$bin" rev-parse --show-toplevel)
+# A linked worktree has no child checkouts; fall back to the main checkout's (as the Makefile does).
+main=$(dirname "$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)")
+dir() { # repo name -> local checkout
+  if [ "$1" = workspace ]; then echo "$top"
+  elif [ -e "$top/$1/.git" ]; then echo "$top/$1"
+  else echo "$main/$1"; fi
+}
+
+day() { date -v-"$1"d +%F 2>/dev/null || date -d "$1 days ago" +%F; }
+since7=$(day 7) since28=$(day 28)
+now=$(date +%s)
+
+capped() { [ "$1" -ge "$2" ] && echo ">=$2" || echo "$1"; } # count, cap
+
+has_issues() { [ "$(gh repo view "$1" --json hasIssuesEnabled -q .hasIssuesEnabled)" = true ]; }
+
+count() { # slug, gh issue list args: number of issues, capped
+  local n; n=$(gh issue list -R "$1" --limit "$cap" "${@:2}" --json number -q length)
+  capped "$n" "$cap"
+}
+
+issues() { # slug
+  local labels total
+  labels=$(gh issue list -R "$1" --state open --limit "$cap" --json labels \
+    -q '[.[] | if (.labels|length)==0 then ["(none)"] else [.labels[].name] end | .[]] | group_by(.) | map("\(.[0])=\(length)") | join(" ")')
+  total=$(gh issue list -R "$1" --state open --limit "$cap" --json number -q length)
+  echo "- $1: open $(capped "$total" "$cap"), by label: ${labels:-none};" \
+    "opened 7d $(count "$1" --state all --search "created:>=$since7")," \
+    "closed 7d $(count "$1" --state closed --search "closed:>=$since7")"
+}
+
+prs() { # slug
+  local json; json=$(gh pr list -R "$1" --state open --limit 50 --json number,title,createdAt,author)
+  NOW=$now jq -r --arg r "$1" '
+    (map(select(.author.is_bot or (.author.login|test("dependabot|renovate")))) | length) as $b
+    | (if $b > 0 then "- \($r): \($b) bot/dependency PRs open (not listed)" else empty end),
+    (.[] | select((.author.is_bot or (.author.login|test("dependabot|renovate"))) | not)
+    | (((env.NOW|tonumber) - (.createdAt|fromdateiso8601)) / 86400 | floor) as $d
+    | "- \($r)#\(.number) \($d)d\(if $d > 7 then " STALE" else "" end) \(.title[0:70])")' <<<"$json"
+}
+
+mix() { # checkout dir, default branch, git log range args: one Conventional-Commit type per non-merge commit
+  git -C "$1" log "refs/remotes/origin/$2" --no-merges --format=%s "${@:3}" |
+    awk '{ if (match($0, /^[a-z]+(\([^)]*\))?!?:/)) { t=substr($0, 1, RLENGTH); sub(/[(!:].*/, "", t); print t } else print "other" }'
+}
+
+summarize() { # type lines on stdin
+  sort | uniq -c | sort -rn | awk '
+    {t+=$1; if ($2=="feat") f=$1; else rest=rest " " $2 "=" $1}
+    END {printf "n=%d feat=%d (%.0f%%)%s\n", t, f, t ? 100*f/t : 0, rest}'
+}
+
+with_issues=()
+for r in "${repos[@]}"; do has_issues "$owner/$r" && with_issues+=("$r"); done
+
+echo "## Issues (7d flow)"
+for r in "${with_issues[@]}"; do issues "$owner/$r"; done
+echo
+echo "## Board: org Project $board, by Status"
+gh project item-list "$board" --owner "$owner" --limit 2000 --format json \
+  -q '[.items[] | .status // "(no status)"] | group_by(.) | map("\(.[0])=\(length)") | join(" ")'
+echo
+echo "## build-now issues"
+for r in "${with_issues[@]}"; do
+  gh issue list -R "$owner/$r" --state open --label build-now --limit 50 --json number,title,labels \
+    -q '.[] | "- '"$r"'#\(.number) \(.title[0:80])\([.labels[].name | select(. != "build-now")] | if length > 0 then " [" + join(",") + "]" else "" end)"'
+done
+echo
+echo "## Open PRs (STALE = older than 7d; bot/dependency PRs counted only)"
+for r in "${repos[@]}"; do prs "$owner/$r"; done
+echo
+echo "## Commit type mix on the default branch (local refs, last fetch): last 7d vs the 21d before"
+for r in "${repos[@]}"; do
+  d=$(dir "$r")
+  if [ ! -d "$d" ]; then echo "- $r: no checkout (run make bootstrap)"; continue; fi
+  if ! def=$("$bin/default-branch" "$d") || ! git -C "$d" rev-parse -q --verify "origin/$def" >/dev/null; then
+    echo "- $r: no default branch fetched yet"; continue
+  fi
+  echo "- $r  7d: $(mix "$d" "$def" --since="$since7" | summarize)"
+  echo "- $r 21d: $(mix "$d" "$def" --since="$since28" --until="$since7" | summarize)"
+done

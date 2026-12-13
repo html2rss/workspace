@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Put every open issue and open PR of the workspace's repos on the planning board
+# (org Project 3). The board's built-in rules may add some; this catches the rest. Idempotent.
+# Usage: bin/board-sync        DRY=1 bin/board-sync   (print without adding)
+set -euo pipefail
+
+owner=html2rss
+board=3
+repos=(workspace html2rss html2rss-configs html2rss-web html2rss.github.io botasaurus-scrape-api .github)
+
+# Capture before use: a failing gh inside a pipe or process substitution would be hidden.
+items=$(gh project item-list "$board" --owner "$owner" --limit 2000 --format json \
+  -q '.items[].content.url // empty')
+
+added=()
+for repo in "${repos[@]}"; do
+  issues=
+  [ "$(gh repo view "$owner/$repo" --json hasIssuesEnabled -q .hasIssuesEnabled)" = true ] &&
+    issues=$(gh issue list -R "$owner/$repo" --state open --limit 500 --json url -q '.[].url')
+  prs=$(gh pr list -R "$owner/$repo" --state open --limit 500 --json url -q '.[].url')
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    grep -Fxq "$url" <<<"$items" && continue
+    [ -n "${DRY:-}" ] || gh project item-add "$board" --owner "$owner" --url "$url" >/dev/null
+    added+=("$url")
+  done <<<"$issues"$'\n'"$prs"
+done
+
+if [ -n "${DRY:-}" ]; then verb="would add"; else verb=added; fi
+echo "board-sync: $verb ${#added[@]}"
+[ "${#added[@]}" -eq 0 ] || printf '  %s\n' "${added[@]}"

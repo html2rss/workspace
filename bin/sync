@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Fetch every repo, then fast-forward its default branch only when that branch is
+# checked out and has no uncommitted or untracked changes. Never switches branch, stashes,
+# rebases, or touches a dirty tree; a repo on another branch is fetched only.
+# With --dry-run nothing is fetched or written: it prints what a sync would do
+# against the refs as of the last fetch.
+# Usage: bin/sync [--dry-run] REPO...
+set -euo pipefail
+
+dry=
+[ "${1:-}" = --dry-run ] && { dry=1; shift; }
+bin=$(cd "$(dirname "$0")" && pwd)
+
+failed=
+for repo in "$@"; do
+  echo "== $repo"
+  # A linked worktree of the workspace shares its default branch with the main checkout.
+  if [ "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)" != \
+       "$(git -C "$repo" rev-parse --path-format=absolute --git-dir)" ]; then
+    echo "skip: linked worktree; sync its main checkout"; continue
+  fi
+  if [ -z "$dry" ]; then
+    git -C "$repo" fetch --prune --quiet origin || { failed="$failed $repo"; continue; }
+    git -C "$repo" remote set-head origin --auto >/dev/null 2>&1 || true
+  fi
+  def=$("$bin/default-branch" "$repo") || { echo "skip: origin has no default branch yet"; continue; }
+  cur=$(git -C "$repo" branch --show-current)
+  if [ "$cur" != "$def" ]; then
+    echo "skip: on '${cur:-detached}', not '$def' (${dry:+would be }fetched only)"; continue
+  fi
+  if [ -n "$(git -C "$repo" --no-optional-locks status --porcelain)" ]; then
+    echo "skip: uncommitted changes on '$def'"; continue
+  fi
+  if ! git -C "$repo" rev-parse -q --verify "origin/$def" >/dev/null; then
+    echo "skip: no origin/$def yet"; continue
+  fi
+  behind=$(git -C "$repo" rev-list --count "HEAD..origin/$def")
+  if [ -n "$dry" ]; then
+    echo "would fast-forward '$def' by $behind commit(s)"
+  elif git -C "$repo" merge --ff-only --quiet "origin/$def"; then
+    echo "fast-forwarded '$def' by $behind commit(s)"
+  else
+    echo "failed: '$def' cannot fast-forward (diverged?)" >&2; failed="$failed $repo"
+  fi
+done
+
+if [ -n "$failed" ]; then echo "sync failed:$failed" >&2; exit 1; fi

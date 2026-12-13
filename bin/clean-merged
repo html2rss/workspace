@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Remove worktrees (and their branches) whose work has landed on the default branch.
+# Only agent worktrees nested inside a repo's main checkout (for example .claude/worktrees/
+# or .worktrees/) are candidates. Worktrees anywhere else are operator-owned and always kept,
+# as are the main checkout and its current branch, the worktree this runs from, locked
+# worktrees, and any worktree with uncommitted or untracked changes.
+# A candidate goes when its branch tip is contained in origin's default branch (with commits
+# of its own) or in the head of a merged PR for that branch.
+# --dry-run prints the decisions and writes nothing (no fetch either).
+# Usage: bin/clean-merged [--dry-run] REPO...
+set -euo pipefail
+
+dry=
+[ "${1:-}" = --dry-run ] && { dry=1; shift; }
+bin=$(cd "$(dirname "$0")" && pwd)
+
+for repo in "$@"; do
+  if ! def=origin/$("$bin/default-branch" "$repo"); then
+    echo "skip  $repo (origin has no default branch yet)"; continue
+  fi
+  git -C "$repo" rev-parse -q --verify "$def" >/dev/null || { echo "skip  $repo (no $def ref)"; continue; }
+  slug=$(gh repo view --json nameWithOwner -q .nameWithOwner "$(git -C "$repo" remote get-url origin)")
+  main=$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")
+  here=$(git -C "$repo" rev-parse --show-toplevel)
+
+  git -C "$repo" worktree list --porcelain | awk '
+    /^worktree /{w=substr($0,10)} /^branch /{b=substr($0,19)} /^locked/{l=1}
+    /^$/{if (b != "" && !l) print w "\t" b; w=b=""; l=0}' |
+  while IFS=$'\t' read -r path branch; do
+    if [ "$path" = "$main" ] || [ "$path" = "$here" ]; then continue; fi
+    [ -d "$path" ] || continue
+    case "$path" in
+      "$main"/*) ;;
+      *) echo "keep  $repo $branch (operator worktree outside the checkout)"; continue ;;
+    esac
+    if [ -n "$(git -C "$path" --no-optional-locks status --porcelain)" ]; then
+      echo "keep  $repo $branch (uncommitted changes)"; continue
+    fi
+
+    landed='' why='not landed'
+    if git -C "$repo" merge-base --is-ancestor "$branch" "$def"; then
+      # Fail safe: a missing or empty reflog, or creation only, means no commits yet.
+      log=$(git -C "$repo" reflog show --format=%gs "refs/heads/$branch" 2>/dev/null || true)
+      if grep -Eq '^(commit|merge|cherry-pick|rebase|pull|reset)' <<<"$log"; then landed="in $def"; else why='no commits yet'; fi
+    fi
+    if [ -z "$landed" ]; then
+      head=$(gh pr list -R "$slug" --head "$branch" --state merged --json headRefOid -q '.[0].headRefOid')
+      if [ -n "$head" ]; then
+        if ! git -C "$repo" cat-file -e "$head^{commit}" 2>/dev/null; then
+          if [ -n "$dry" ]; then why='merged PR head not fetched; run make sync'
+          else git -C "$repo" fetch --quiet origin "$head" || true; fi
+        fi
+        git -C "$repo" merge-base --is-ancestor "$branch" "$head" 2>/dev/null && landed="merged PR"
+      fi
+    fi
+    if [ -z "$landed" ]; then
+      echo "keep  $repo $branch ($why)"; continue
+    fi
+
+    if [ -n "$dry" ]; then
+      echo "would remove $repo $branch ($landed)"
+    else
+      git -C "$repo" worktree remove "$path" && git -C "$repo" branch -D --quiet "$branch"
+      echo "removed $repo $branch ($landed)"
+    fi
+  done
+done

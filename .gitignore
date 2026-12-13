@@ -1,0 +1,23 @@
+# Child repositories: each is its own clone (see `make bootstrap`).
+/html2rss/
+/html2rss-configs/
+/html2rss-web/
+/html2rss.github.io/
+/botasaurus-scrape-api/
+/.github/
+
+# Extra worktrees of child repos placed at the workspace root
+/html2rss-pr501/
+
+# Skills installed from skills-lock.json (reinstall from the lock)
+/.agents/skills/improve-codebase-architecture/
+/.agents/skills/security-audit/
+
+# Local agent and editor state
+.claude/worktrees/
+.claude/settings.local.json
+.pnpm-store/
+.ruby-lsp/
+/.vscode/
+/.cursor/
+.DS_Store
