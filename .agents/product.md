@@ -16,6 +16,18 @@ Product state for the html2rss ecosystem. Personas and the surface that owns eac
 - Manual YAML selector authoring is **demoted** to an advanced power-user escape hatch. Never present manual config authoring as the primary entry point, onboarding sequence, or homepage pitch.
 - No backward compatibility for obsolete mental models, no legacy apologies, no multi-path confusion. Documentation, interfaces, and code face forward.
 
+### Operator golden path
+
+- **Persona:** Alex, who self-hosts a private instance ([product/personas.md](../product/personas.md)).
+- **Golden path:** add a custom feed. Alex has a config YAML that passes `html2rss test` (written by hand or by MCP `capture` → `test`), puts it on the running instance, and the feed URL serves items.
+- **Interaction budget:**
+  - At most 2 operator actions per feed after first setup.
+  - No container restart.
+  - No edits to files that also hold unrelated settings, such as accounts or headers.
+  - No Compose change after first setup.
+- **Fail before live:** an invalid config is rejected with a message when it is added. The instance keeps serving its other feeds.
+- **Scope:** curated feeds only. Feeds the operator did not write (third-party sources) reuse this path and stay separate from official configs.
+
 ### Botasaurus as first-class companion
 
 - Modern web surfaces rely on JavaScript hydration, client-side rendering, and anti-bot challenges.
