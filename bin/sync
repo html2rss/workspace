@@ -34,6 +34,23 @@ for repo in "$@"; do
   if ! git -C "$repo" rev-parse -q --verify "origin/$def" >/dev/null; then
     echo "skip: no origin/$def yet"; continue
   fi
+  # Git treats ignored files as disposable: a fast-forward that starts tracking a path the
+  # operator ignores locally (.git/info/exclude, global excludes) would overwrite it silently.
+  added=$(git -C "$repo" -c core.quotePath=false diff --name-only --no-renames --diff-filter=A \
+    HEAD "origin/$def")
+  ignored=
+  if [ -n "$added" ]; then
+    rc=0
+    ignored=$(git -C "$repo" -c core.quotePath=false check-ignore --stdin <<<"$added") || rc=$?
+    [ "$rc" -le 1 ] || { failed="$failed $repo"; continue; }
+  fi
+  clobber=
+  while IFS= read -r path; do
+    [ -n "$path" ] && { [ -e "$repo/$path" ] || [ -L "$repo/$path" ]; } && clobber="$clobber $path"
+  done <<<"$ignored"
+  if [ -n "$clobber" ]; then
+    echo "skip: upstream would overwrite locally ignored file(s):$clobber"; continue
+  fi
   behind=$(git -C "$repo" rev-list --count "HEAD..origin/$def")
   if [ -n "$dry" ]; then
     echo "would fast-forward '$def' by $behind commit(s)"
