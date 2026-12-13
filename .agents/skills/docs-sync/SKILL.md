@@ -127,6 +127,17 @@ In `target_docs_repo`:
 3. **Static Build & Link Verification**: Execute target doc site production build (e.g. `make build`, `npm run build`, `astro build`) to confirm zero broken links or invalid component syntax.
 4. **Commit Log Check**: Verify clean stacked commit history (`git log -n <count> --oneline`).
 
+### Phase 6: Live First-Run Verification
+Run after the docs change is deployed, or against the current live site when the sweep produced no deploy.
+1. Spawn a fresh-context subagent (no sweep history) that role-plays the docs funnel reader defined in `product/personas.md`. It starts at the site home and follows links as that user would, from first visit to a running product instance and a first output.
+2. It checks:
+   - Every command is copy-paste runnable against the product's default branch.
+   - Funnel pages carry no verbose or architecture copy the reader does not need.
+   - Each step states its value to the reader.
+   - Where a first-time reader would drop off.
+   - Broken links and assets on the rendered site.
+3. It reports ranked friction, each item with page, quote, and proposed fix. Fixes return through Phase 3 and re-run Phases 4-5.
+
 ---
 
 ## Output & Handoff Contract
@@ -137,4 +148,5 @@ When documentation synchronization completes, output a structured report:
 - **Target Documentation Updated**: List of modified/created files with clickable links (`file:///...`).
 - **Stacked Commits**: Table of commit SHAs and conventional commit titles.
 - **Quality Gate Results**: Results of linting, static site compilation, and link auditing.
+- **Live First-Run Verification**: Ranked friction from the Phase 6 walkthrough, and which items were fixed or deferred.
 - **Residual Notes**: Any upstream coordination, follow-up tickets, or intentional deferrals.
