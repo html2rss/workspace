@@ -26,6 +26,7 @@ core (html2rss)            web (html2rss-web)
                           4. bump PR → merge
                              publish draft release
                              → release.yml → Docker Hub html2rss/web
+5. docs-sync (optional, per released repo)
 ```
 
 Per-hop mechanics have one owner each, and that owner wins on conflict:
@@ -33,12 +34,50 @@ Per-hop mechanics have one owner each, and that owner wins on conflict:
 - Core release: `html2rss/AGENTS.md` → `## Release`
 - Web gem pickup and app bump: `html2rss-web/AGENTS.md` → `## Ship follow-through`
 
-Read those sections before starting; this skill adds only the cross-repo order,
-the wait gates, and the configs decision.
+Read those sections first; this skill adds only the cross-repo order, the wait
+gates, the configs decision, and how to run it efficiently.
+
+## Working style
+
+- The upfront `AskUserQuestion` (hop 0) is the sole planned interruption: no
+  check-ins, no confirmation before merges or publishes. Mid-run blockers are
+  reported, not asked; only a genuinely blocking choice gets one more
+  `AskUserQuestion`.
+- Long waits (workflow runs, PR checks, RubyGems index, Docker image) run via
+  Bash `run_in_background` (`gh run watch --exit-status`,
+  `gh pr checks --watch --required`) or Monitor with an until-loop. You are
+  re-invoked when they exit; no foreground sleeps or polling loops.
+- Issue independent tool calls in one block.
+- Release notes and judgment stay in this session. A mechanical step (the
+  `bundle update` + `make ready` gate) may go to a `sonnet` or `haiku` subagent,
+  only when it saves meaningful context; you still check the diff.
+
+## Execution timeline
+
+```text
+main  0 plan → 1 core bump PR → publish core → [RubyGems gate] → 2–3 lockfile PR → merge → 4 bump PR → merge → notes → publish web → proof
+side            └ while core CI / release_gem runs: draft notes, prepare web branch
+docs                              after core publish ┘ docs-sync agent       after web publish ┘ docs-sync agent  (PRs, not merged)
+```
+
+Parallel:
+
+- While core CI or `release_gem` runs: draft core and web notes (read-only `gh`)
+  and prepare the web branch from `origin/main`.
+- After a release is published: docs-sync for that repo's range runs as a
+  background agent (hop 5) while the web hops continue.
+
+Strictly sequential:
+
+- Core publish → web bundle update (the RubyGems gate).
+- Lockfile PR merge → web bump dispatch (the workflow branches from `main`).
+- Web notes are finalized after the bump PR merges (release-drafter rewrites the
+  draft on each merge) and before publish.
+- Never two publishes racing on the same repo.
 
 ## 0. Plan once, then run
 
-Gather state in one batch:
+Gather state in one batch (parallel Bash calls):
 
 ```sh
 gh release list -R html2rss/html2rss -L 3
@@ -50,33 +89,33 @@ gh pr list -R html2rss/html2rss-web --author app/dependabot --search html2rss
 ```
 
 Release-drafter keeps a draft release per repo whose tag is the suggested next
-version (from PR labels). Ask **one** question that confirms the whole plan:
+version (from PR labels). Ask **one** `AskUserQuestion` call with up to four
+questions, each with the state-derived default first, labelled "(Recommended)",
+then a skip option:
 
-- core version (default: core draft tag), or "skip" when RubyGems already has the version wanted
-- whether to include html2rss-configs (default: yes when the configs `HEAD` differs from the web lockfile revision)
-- web version (default: web draft tag)
-- whether to run docs-sync for the released ranges afterwards (default: yes when
-  any release in the plan has Highlights or Behavior changes)
+1. Core version: the core draft tag; "Skip" when RubyGems already has the
+   version wanted; "Other" carries a custom semver.
+2. html2rss-configs: "Yes" when the configs `HEAD` differs from the web lockfile
+   revision, else "No".
+3. Web version: the web draft tag; "Skip"; "Other" for a custom semver.
+4. docs-sync for the released ranges: "Yes" when any release in the plan has
+   Highlights or Behavior changes, else "No".
 
-Put all of these in a single `AskUserQuestion` call, with the defaults as the first options. That is the
-only interruption in a normal run: no progress check-ins, no "shall I continue",
-no second confirmation before merges or publishes. Report at the end.
-
-The versions must come from the user; drafts are only the suggested defaults.
-The user chose a single upfront approval for this skill: their answer to that
-question approves every merge and both draft-release publishes in the plan,
-standing in for the per-step asks in both repos' `AGENTS.md`. A RubyGems push
-cannot be undone, so stop and report, without improvising, when a required check goes
-red, a workflow fails, or the state differs from the plan.
+Versions come from the user; drafts are only defaults. The user chose a single
+upfront approval for this skill: the answer approves every merge and both
+draft-release publishes in the plan, standing in for the per-step asks in both
+repos' `AGENTS.md`. A RubyGems push cannot be undone, so stop and report,
+without improvising, when a required check goes red, a workflow fails, or the
+state differs from the plan.
 
 Decide each hop on its own state:
 
-- Hop 1: skip it when RubyGems already has the target core version.
-- Hops 2–3: run them when the web lockfile lags the target html2rss *or* the
-  configs revision; a configs-only run (no core release) is valid.
-- Hop 4: run it when the user wants a new image.
+- Hop 1: skip when RubyGems already has the target core version.
+- Hops 2–3: run when the web lockfile lags the target html2rss *or* the configs
+  revision; a configs-only run (no core release) is valid.
+- Hop 4: run when the user wants a new image.
 
-Common shapes. Offer the one that fits the state as the default in the upfront question:
+Offer the shape that fits the state as the default:
 
 | Shape | Hops |
 | --- | --- |
@@ -86,29 +125,25 @@ Common shapes. Offer the one that fits the state as the default in the upfront q
 | Web only (web changes merged, gems current) | 4 → 5 |
 | Core only (web picks it up later) | 1 → 5 |
 
-The upfront question takes "skip" for the core version and the web version, and
-"no" for configs and docs-sync. Run exactly the hops the answer leaves, with no
-extra confirmation.
+Run exactly the hops the answers leave, with no extra confirmation.
 
 ## 1. Core gem → RubyGems
 
 Follow `html2rss/AGENTS.md` `## Release`: dispatch `bump-version.yml` on
-`master`, then follow "Bump PRs and CI" below with branch `release/vX.Y.Z` and
-required checks `Ruby 3.3`, `Ruby 3.4`, `Ruby 4.0`, `lint`.
+`master`, then "Bump PRs and CI" below with branch `release/vX.Y.Z` and required
+checks `Ruby 3.3`, `Ruby 3.4`, `Ruby 4.0`, `lint`. Then publish the draft (see
+"Publishing a draft") in `html2rss/html2rss`, branch `master`.
 
-Then publish the draft (see "Publishing a draft" below) in `html2rss/html2rss`,
-branch `master`.
-
-Gate: watch the `release gem` run to `success`, then confirm with the RubyGems
-API above (`"version": "X.Y.Z"`). Do not start hop 2 before that, or
-`bundle update html2rss` resolves the old version without error.
+Gate: watch the `release gem` run to `success`, then confirm
+`"version": "X.Y.Z"` from the RubyGems API above. Starting hop 2 earlier makes
+`bundle update html2rss` resolve the old version without error.
 
 ## 2–3. Web lockfile PR (html2rss + configs)
 
 Follow `html2rss-web/AGENTS.md` `### html2rss gem pickup`: fresh branch from
-`origin/main` (for example `chore/bump-html2rss-X.Y.Z`), everything inside the `dev` image.
-
-Name only the gems in the plan, because a bare `bundle update` moves everything:
+`origin/main` (for example `chore/bump-html2rss-X.Y.Z`), everything inside the
+`dev` image. Name only the gems in the plan, because a bare `bundle update`
+moves everything:
 
 ```sh
 docker compose -f docker-compose.dev.yml run --rm dev bundle update GEMS
@@ -121,13 +156,16 @@ Update both in **one** PR when both move, because html2rss-configs pins
 Check `git diff Gemfile.lock` against the plan:
 
 - Matches (html2rss at `X.Y.Z` and/or a new configs revision): continue.
-- Unchanged: open no PR. For html2rss, the RubyGems index may lag the publish.
-  Recheck the API, wait a few minutes, and retry once. Configs unchanged means
-  `main` already has it. Drop the hop and continue to hop 4.
+- Unchanged: open no PR. For html2rss the RubyGems index may lag the publish:
+  recheck the API, wait a few minutes (background until-loop), retry once.
+  Configs unchanged means `main` already has it. Drop the hop and continue to
+  hop 4.
 - html2rss stays on the old version because configs (or the `~> 0.34` Gemfile
-  constraint) blocks it: stop and report the conflict from `bundle update`'s output.
+  constraint) blocks it: stop and report the conflict from `bundle update`'s
+  output.
 - A configs-only update pulls a newer html2rss along with it: the plan changed,
   so stop and report.
+
 New catalog fields change the API, so when `make ready` fails on
 `openapi-verify`, run `make openapi openapi-client` and commit the generated
 files. Previous release commit for reference:
@@ -140,14 +178,14 @@ required checks, squash-merge.
 ## 4. Web version → Docker Hub
 
 Follow `html2rss-web/AGENTS.md` `### App version bump`: dispatch
-`bump-version.yml --ref main -f version=X.Y.Z`, then follow "Bump PRs and CI"
-with branch `bump-version/vX.Y.Z` and required checks `frontend`, `ruby`,
-`docker-test (false)`, `docker-test (true)`. Merge the hop 2–3 lockfile PR first:
-the bump workflow branches from `main` when it is dispatched.
+`bump-version.yml --ref main -f version=X.Y.Z`, then "Bump PRs and CI" with
+branch `bump-version/vX.Y.Z` and required checks `frontend`, `ruby`,
+`docker-test (false)`, `docker-test (true)`. Merge the hop 2–3 lockfile PR
+first: the bump workflow branches from `main` when dispatched.
 
-Publish the web draft (see "Publishing a draft") in `html2rss/html2rss-web`,
-branch `main`. Docker tags come from the release tag, not `config/version.rb`,
-so a wrong tag ships a wrongly named image.
+Finalize the web notes after the bump PR merges, then publish the web draft in
+`html2rss/html2rss-web`, branch `main`. Docker tags come from the release tag,
+not `config/version.rb`, so a wrong tag ships a wrongly named image.
 
 Gate: the `release` workflow run is `success`, and the image exists:
 
@@ -157,11 +195,17 @@ docker buildx imagetools inspect html2rss/web:X.Y.Z
 
 ## 5. Docs sync (when chosen)
 
-`docs-sync` is manual-only (`disable-model-invocation`), so read
-`.agents/skills/docs-sync/SKILL.md` and follow it rather than invoking it. Run it
-once per released repo over `vPREV..vX.Y.Z` (the same ranges as the release
-notes), targeting `html2rss.github.io/`. The upfront answer covers opening its
-docs PR. Leave that PR for the user to review instead of merging it.
+`docs-sync` is manual-only (`disable-model-invocation`), so it cannot be invoked
+as a skill. Once a repo's release is published, start a background `Agent` for
+that repo's `vPREV..vX.Y.Z` range (the same range as its release notes). Tell it
+to follow `.agents/skills/docs-sync/SKILL.md`, target `html2rss.github.io/`,
+open a docs PR there, and not merge it. The upfront answer covers opening that
+PR; leave it for the user to review.
+
+Both docs agents write to the same `html2rss.github.io/` clone. Start each with
+`isolation: "worktree"` and its own branch (`docs/sync-html2rss-vX.Y.Z`,
+`docs/sync-web-vX.Y.Z`). If the core agent is still running when web publishes,
+send the web range to it with `SendMessage` so one agent owns one docs PR.
 
 ## Bump PRs and CI
 
@@ -175,28 +219,29 @@ events created by that token, so the PR shows no checks.
 ```sh
 gh workflow run bump-version.yml -R REPO --ref BRANCH -f version=X.Y.Z
 gh run list -R REPO --workflow bump-version.yml -L 1      # get the run id
-gh run watch RUN_ID -R REPO --exit-status
-gh pr checks BUMP_BRANCH -R REPO --watch --required
+gh run watch RUN_ID -R REPO --exit-status                 # run_in_background
+gh pr checks BUMP_BRANCH -R REPO --watch --required       # run_in_background
 gh pr merge BUMP_BRANCH -R REPO --squash --delete-branch
 ```
 
 - PR exists but has no checks after a minute: the PAT fell back. Close and
   reopen the PR with your own `gh` (`gh pr close` then `gh pr reopen`) to fire
   `pull_request` events, and tell the user to restore the secret.
-- The bump workflow run fails: stop and report; do not hand-edit the version file.
+- The bump workflow run fails: stop and report; do not hand-edit the version
+  file.
 - Release-drafter (`update_release_draft`) runs on each merge, so the draft body
-  changes after every merge. Write the notes after the bump PR merges.
+  changes after every merge. Notes drafted earlier are provisional.
 
 ## Release notes
 
 Every PR mention is a Markdown link with the short reference as its text:
 `[#717](https://github.com/html2rss/html2rss/pull/717)`. Never paste a bare
-URL or a bare `#N`. Other links work the same way: the text names the
-target (`[html2rss v0.37.0](…/releases/tag/v0.37.0)`, `[v0.36.2...v0.37.0](…/compare/…)`).
+URL or a bare `#N`. Other links work the same way: the text names the target
+(`[html2rss v0.37.0](…/releases/tag/v0.37.0)`, `[v0.36.2...v0.37.0](…/compare/…)`).
 
 Drafts list one line per PR. Replace that list with notes written for users
-before publishing. Model them on the published
-`html2rss/html2rss` v0.37.0 and `html2rss/html2rss-web` v1.20.0 releases:
+before publishing. Model them on the published `html2rss/html2rss` v0.37.0 and
+`html2rss/html2rss-web` v1.20.0 releases:
 
 ```markdown
 <One paragraph: what this release gives users, in plain words.>
@@ -225,15 +270,15 @@ Check these before upgrading.
 
 - Source: the merged PRs between the previous tag and the release commit
   (`gh api repos/html2rss/REPO/compare/vPREV...BRANCH --jq '.commits[].commit.message'`
-  plus `gh pr view N` for each PR's body). Group by what users get, not by commit.
+  plus `gh pr view N` per PR, in parallel). Group by what users get, not by commit.
 - Leave out empty sections. Put internal-only refactors under Maintenance or drop them.
 - Web notes: when html2rss moved, one Highlight summarizes the core gains and
   links the core release as `[html2rss vX.Y.Z](https://github.com/html2rss/html2rss/releases/tag/vX.Y.Z)`;
   Behavior changes repeats core breaks that reach web users.
-- `vPREV` is the latest published (non-draft) tag. The compare link must use
+- `vPREV` is the latest published (non-draft) tag; the compare link uses
   `vPREV...vX.Y.Z` with the final tag.
-- Before publishing, check the notes: `grep -nE '(^|[^(])https?://|(^|[^[])#[0-9]+' NOTES.md`
-  must print nothing, so that every URL and PR number sits inside a Markdown link.
+- Before publishing: `grep -nE '(^|[^(])https?://|(^|[^[])#[0-9]+' NOTES.md`
+  must print nothing, so every URL and PR number sits inside a Markdown link.
 - Follow the outward-text rules: no hosts, secrets, or customer content.
 
 ## Publishing a draft
@@ -258,4 +303,5 @@ Confirm with `gh release view vX.Y.Z -R html2rss/REPO --json isDraft,tagName,url
 ## Report
 
 One line per hop: version, PR link, release link, and the final proof (RubyGems
-version, Docker tag digest), plus the docs-sync PR link if it ran. Name any hop that was skipped and why.
+version, Docker tag digest), plus the docs-sync PR links if it ran. Name any hop
+that was skipped and why.
