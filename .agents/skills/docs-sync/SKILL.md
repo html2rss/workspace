@@ -128,15 +128,15 @@ In `target_docs_repo`:
 4. **Commit Log Check**: Verify clean stacked commit history (`git log -n <count> --oneline`).
 
 ### Phase 6: Live First-Run Verification
-Run after the docs change is deployed, or against the current live site when the sweep produced no deploy.
-1. Spawn a fresh-context subagent (no sweep history) that role-plays the docs funnel reader defined in `product/personas.md`. It starts at the site home and follows links as that user would, from first visit to a running product instance and a first output.
+Run after the docs change is merged and deployed, or against the current live site when the sweep produced no deploy. If it runs before the deploy, the report states that it reflects the site before the change.
+1. Spawn a fresh-context subagent on the Capable / Reasoning tier (the walkthrough needs judgment; no sweep history) that role-plays the docs funnel reader defined in `product/personas.md`. It starts at the site home and follows links as that user would, from first visit to a running product instance and a first output.
 2. It checks:
    - Every command is copy-paste runnable against the product's default branch.
    - Funnel pages carry no verbose or architecture copy the reader does not need.
    - Each step states its value to the reader.
    - Where a first-time reader would drop off.
    - Broken links and assets on the rendered site.
-3. It reports ranked friction, each item with page, quote, and proposed fix. Fixes return through Phase 3 and re-run Phases 4-5.
+3. It reports ranked friction, each item with page, quote, and proposed fix. Fixes return through Phase 3 and re-run Phases 4-5; after they deploy, re-run Phase 6 once and defer anything left as Residual Notes. Do not loop.
 
 ---
 
