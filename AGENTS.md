@@ -22,6 +22,15 @@ Canonical personas and which surface owns each job: [product/personas.md](produc
 - `html2rss-web/` is the product surface. It owns the API, auth/access rules, feed creation UX, frontend app, and OpenAPI contract.
 - `html2rss.github.io/` is the public documentation site and feed-directory presentation. The browse UI reads catalog metadata from a running `html2rss-web` instance (`GET /api/v1/configs`).
 
+### Layering
+
+Core owns every capability; web is a thin product surface on top of it.
+
+- `html2rss/` owns config facts, schema and validation, extraction, quality/verdict/diagnostic signals, and a typed `Html2rss::Error` hierarchy that callers rescue by class.
+- `html2rss-web/` owns authentication, feature flags, token signing, HTTP/OpenAPI, and UX. It maps core errors to HTTP status and error code in one classifier; it never re-validates config facts or re-implements extraction or quality heuristics.
+- When web needs a capability or check core lacks, open the core PR first. A web shim is allowed only with a linked follow-up issue that deletes it after the core release and web gem bump.
+- `html2rss-configs/` consumes core's schema; `html2rss.github.io/` describes behavior from the owning repo.
+
 ### Feed Directory catalog pipeline
 
 | Layer | Owner | Responsibility |
