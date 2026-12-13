@@ -55,6 +55,12 @@ version (from PR labels). Ask **one** question that confirms the whole plan:
 - core version (default: core draft tag), or "skip" when RubyGems already has the version wanted
 - whether to include html2rss-configs (default: yes when the configs `HEAD` differs from the web lockfile revision)
 - web version (default: web draft tag)
+- whether to run docs-sync for the released ranges afterwards (default: yes when
+  any release in the plan has Highlights or Behavior changes)
+
+Put all of these in a single `AskUserQuestion` call, with the defaults as the first options. That is the
+only interruption in a normal run: no progress check-ins, no "shall I continue",
+no second confirmation before merges or publishes. Report at the end.
 
 The versions must come from the user; drafts are only the suggested defaults.
 The user chose a single upfront approval for this skill: their answer to that
@@ -123,6 +129,14 @@ Gate: the `release` workflow run is `success`, and the image exists:
 docker buildx imagetools inspect html2rss/web:X.Y.Z
 ```
 
+## 5. Docs sync (when chosen)
+
+`docs-sync` is manual-only (`disable-model-invocation`), so read
+`.agents/skills/docs-sync/SKILL.md` and follow it rather than invoking it. Run it
+once per released repo over `vPREV..vX.Y.Z` (the same ranges as the release
+notes), targeting `html2rss.github.io/`. The upfront answer covers opening its
+docs PR. Leave that PR for the user to review instead of merging it.
+
 ## Bump PRs and CI
 
 Both bump workflows bump the version file, regenerate artifacts (core: config
@@ -149,6 +163,11 @@ gh pr merge BUMP_BRANCH -R REPO --squash --delete-branch
 
 ## Release notes
 
+Every PR mention is a Markdown link with the short reference as its text:
+`[#717](https://github.com/html2rss/html2rss/pull/717)`. Never paste a bare
+URL or a bare `#N`. Other links work the same way: the text names the
+target (`[html2rss v0.37.0](…/releases/tag/v0.37.0)`, `[v0.36.2...v0.37.0](…/compare/…)`).
+
 Drafts list one line per PR. Replace that list with notes written for users
 before publishing. Model them on the published
 `html2rss/html2rss` v0.37.0 and `html2rss/html2rss-web` v1.20.0 releases:
@@ -169,13 +188,13 @@ before publishing. Model them on the published
 
 Check these before upgrading.
 
-- **<What changed (#N).>** Who is affected and what to change.
+- **<What changed.>** Who is affected and what to change. ([#N](PR URL))
 
 ## Maintenance
 
 - One or two compressed lines: dependency bumps (name notable versions), tests, CI.
 
-**Full Changelog**: https://github.com/html2rss/REPO/compare/vPREV...vX.Y.Z
+**Full Changelog**: [vPREV...vX.Y.Z](https://github.com/html2rss/REPO/compare/vPREV...vX.Y.Z)
 ```
 
 - Source: the merged PRs between the previous tag and the release commit
@@ -183,10 +202,12 @@ Check these before upgrading.
   plus `gh pr view N` for each PR's body). Group by what users get, not by commit.
 - Leave out empty sections. Put internal-only refactors under Maintenance or drop them.
 - Web notes: when html2rss moved, one Highlight summarizes the core gains and
-  links the core release (`https://github.com/html2rss/html2rss/releases/tag/vX.Y.Z`);
+  links the core release as `[html2rss vX.Y.Z](https://github.com/html2rss/html2rss/releases/tag/vX.Y.Z)`;
   Behavior changes repeats core breaks that reach web users.
 - `vPREV` is the latest published (non-draft) tag. The compare link must use
   `vPREV...vX.Y.Z` with the final tag.
+- Before publishing, check the notes: `grep -nE '(^|[^(])https?://|(^|[^[])#[0-9]+' NOTES.md`
+  must print nothing, so that every URL and PR number sits inside a Markdown link.
 - Follow the outward-text rules: no hosts, secrets, or customer content.
 
 ## Publishing a draft
@@ -211,4 +232,4 @@ Confirm with `gh release view vX.Y.Z -R html2rss/REPO --json isDraft,tagName,url
 ## Report
 
 One line per hop: version, PR link, release link, and the final proof (RubyGems
-version, Docker tag digest). Name any hop that was skipped and why.
+version, Docker tag digest), plus the docs-sync PR link if it ran. Name any hop that was skipped and why.
