@@ -76,6 +76,20 @@ Decide each hop on its own state:
   configs revision; a configs-only run (no core release) is valid.
 - Hop 4: run it when the user wants a new image.
 
+Common shapes. Offer the one that fits the state as the default in the upfront question:
+
+| Shape | Hops |
+| --- | --- |
+| Full chain | 1 → 2 (html2rss + configs) → 4 → 5 |
+| Core without configs | 1 → 2 (html2rss only) → 4 → 5 |
+| Configs only (new feeds, no core release) | 2 (configs only) → 4 → 5 |
+| Web only (web changes merged, gems current) | 4 → 5 |
+| Core only (web picks it up later) | 1 → 5 |
+
+The upfront question takes "skip" for the core version and the web version, and
+"no" for configs and docs-sync. Run exactly the hops the answer leaves, with no
+extra confirmation.
+
 ## 1. Core gem → RubyGems
 
 Follow `html2rss/AGENTS.md` `## Release`: dispatch `bump-version.yml` on
@@ -94,14 +108,26 @@ API above (`"version": "X.Y.Z"`). Do not start hop 2 before that, or
 Follow `html2rss-web/AGENTS.md` `### html2rss gem pickup`: fresh branch from
 `origin/main` (for example `chore/bump-html2rss-X.Y.Z`), everything inside the `dev` image.
 
-Update both gems in **one** PR when configs is included, because
-html2rss-configs pins `html2rss ~> 0.N` and often needs the new core:
+Name only the gems in the plan, because a bare `bundle update` moves everything:
 
 ```sh
-docker compose -f docker-compose.dev.yml run --rm dev bundle update html2rss html2rss-configs
+docker compose -f docker-compose.dev.yml run --rm dev bundle update GEMS
 ```
 
-Check `Gemfile.lock`: html2rss is at `X.Y.Z` and the configs revision moved.
+`GEMS` is `html2rss html2rss-configs`, `html2rss`, or `html2rss-configs`.
+Update both in **one** PR when both move, because html2rss-configs pins
+`html2rss ~> 0.N` and often needs the new core.
+
+Check `git diff Gemfile.lock` against the plan:
+
+- Matches (html2rss at `X.Y.Z` and/or a new configs revision): continue.
+- Unchanged: open no PR. For html2rss, the RubyGems index may lag the publish.
+  Recheck the API, wait a few minutes, and retry once. Configs unchanged means
+  `main` already has it. Drop the hop and continue to hop 4.
+- html2rss stays on the old version because configs (or the `~> 0.34` Gemfile
+  constraint) blocks it: stop and report the conflict from `bundle update`'s output.
+- A configs-only update pulls a newer html2rss along with it: the plan changed,
+  so stop and report.
 New catalog fields change the API, so when `make ready` fails on
 `openapi-verify`, run `make openapi openapi-client` and commit the generated
 files. Previous release commit for reference:
