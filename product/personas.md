@@ -2,9 +2,9 @@
 
 Canonical product personas for html2rss. A persona without a named surface is a feature magnet — do not invent SPA work for journeys that already have an owning surface.
 
-**Status:** items marked *(planned: studio stack)* describe the html2rss-web studio PRs (#1152, #1218–#1220). Items marked *(planned: registry)* describe html2rss-web #1097 and html2rss-configs #317. Neither is on `main` yet. Remove each marker when its PRs merge.
+**Status:** items marked *(planned: studio stack)* describe the html2rss-web studio PRs (#1218–#1220, open; #1152 was closed unmerged). Items marked *(planned: registry)* describe html2rss-web #1097 and html2rss-configs #317. Neither is on `main` yet. Remove each marker when its PRs merge.
 
-Related: [html2rss-web design system](../html2rss-web/docs/design-system.md) (SPA chrome), [html2rss-web contributor guide](../html2rss-web/docs/README.md) (operator flags), gem MCP docs (`mcp-server`, `ai-agent-workflows`), and the `html2rss-configs` skill (`new` / `repair` / `expand`).
+Related: [html2rss-web design system](../html2rss-web/docs/design-system.md) (SPA chrome), [html2rss-web contributor guide](../html2rss-web/docs/README.md) (operator flags), gem MCP docs (`mcp-server`, `ai-agent-workflows`), and the `html2rss-config` skill (`.agents/skills/html2rss-config/` in html2rss-configs; `new` / `repair` / `expand`).
 
 ## Surface ownership
 
@@ -13,13 +13,15 @@ Related: [html2rss-web design system](../html2rss-web/docs/design-system.md) (SP
 | **Sam** (SPA primary) | Follow a site that has no feed | SPA: URL → Result → Copy | Create, token, catalog find, result workspace (unresolved → ready), directory issue handoff *(planned: studio stack)* | YAML authoring, MCP, in-app directory editor |
 | **Alex** (operator) | Run a private instance | Compose + env flags | Token, catalog, `html2rss-web registry add` / local path registry *(planned: registry)*, `STUDIO_ENABLED` *(planned: studio stack)* | In-browser config IDE |
 | **Morgan** (AI/MCP) | Agent scrapes and mass-creates feeds for *their* project | Gem MCP (stdio/http) | Optional: loop `POST /api/v1/feeds` to mint **hosted** feed URLs on Alex’s instance | Result-page selector clicks, batch UI, configs repo metadata |
-| **Riley** (configs maintainer) | Automate directory bureaucracy (recon ledger, catalog fields, quality gate, registry) | html2rss-configs skill + MCP `capture` → `test` → `apply` | Downstream: `GET /api/v1/configs` `last_result` as a repair signal after sync; may receive SPA GitHub-issue stubs *(planned: studio stack)* | SPA studio as directory authoring, hosted feed tokens as the source of truth *(planned: studio stack)* |
+| **Riley** (configs maintainer) | Automate directory bureaucracy (recon ledger, catalog fields, quality gate, registry) | `html2rss-config` skill + MCP `capture` → `test` → `apply` | Downstream: `GET /api/v1/configs` `last_result` as a repair signal after sync; may receive SPA GitHub-issue stubs *(planned: studio stack)* | SPA studio as directory authoring, hosted feed tokens as the source of truth *(planned: studio stack)* |
 
-Bookmarklet is a **Sam on-ramp**, not a fifth persona.
+The bookmarklet and the docs funnel reader below are **Sam on-ramps**, not extra personas.
+
+**Docs funnel reader** (first-time self-hoster, "light Alex"): goal is Sam's job, so they need a running instance first. Owning surface: the docs site (html2rss.github.io: home → Getting Started → Deployment). Success: a running html2rss-web instance and the first feed URL copied into a reader. Non-goal: learning how gem, web, Botasaurus, and configs fit together.
 
 ## Sam — SPA primary
 
-- **Job:** Paste a listing URL, get a feed URL, subscribe in a reader.
+- **Job:** Paste a listing URL, get a feed URL, subscribe in a reader. Sites may be in any language (see the docs language-support page, `html2rss.github.io` `ruby-gem/reference/language-support`).
 - **Owning surface:** html2rss-web SPA.
 - **Golden path:** Create → token (if needed) → Result (ready) → **Copy feed URL**. On `main` today, an empty extraction ends in a create error.
 - *(planned: studio stack)* **Result workspace:** one frame, two phases. Empty extraction (`EXTRACTION_EMPTY`) with studio enabled and an access token opens **unresolved** (`#/result`, no feed token): listing URL as subject, wire `Decision#message` as notice, refine open, **Save and generate feed** as the only primary. A successful save with items becomes **ready** (`#/result/:token`): **Feed ready**, **Copy feed URL** primary with focus, refine demoted/collapsed, meadow shows the minted preview. Refresh or a cold deep link does not rehydrate — same unmatched-result recovery to create.
@@ -45,6 +47,6 @@ Bookmarklet is a **Sam on-ramp**, not a fifth persona.
 ## Riley — configs maintainer
 
 - **Job:** Ship curated YAML to html2rss-configs (recon BUILD/DEFER/DROP, `directory.*`, quality gate, registry bundle).
-- **Owning surface:** html2rss-configs skill modes + MCP `capture` → `test` → `apply`, then `registry-build` *(planned: registry)*.
+- **Owning surface:** `html2rss-config` skill modes + MCP `capture` → `test` → `apply`, then `registry-build` *(planned: registry)*.
 - **html2rss-web role:** Consumes published bundles; `last_result` on `GET /api/v1/configs` is a repair signal after sync — not an in-app repair dashboard. May receive prefilled GitHub-issue stubs from the SPA ready handoff *(planned: studio stack)*; still owns the configs quality gate.
 - **Non-goal:** Authoring directory configs in the SPA. **View as YAML** / issue stubs *(planned: studio stack)* are `channel.url` plus selectors (plus blank `directory.*` on the issue), not SPA-owned directory PRs.
