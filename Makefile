@@ -9,9 +9,10 @@ MAIN      := $(abspath $(dir $(shell git rev-parse --path-format=absolute --git-
 CHILDDIRS := $(foreach c,$(CHILDREN),$(if $(wildcard $(c)/.git),$(c),$(MAIN)/$(c)))
 REPOS     := . $(CHILDDIRS)
 DRYFLAG    = $(if $(DRY),--dry-run)
+SKILLS_CLI_VERSION := 1.10.1
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap sync status clean-merged prune board-sync what-next-inputs
+.PHONY: help bootstrap skills sync status clean-merged prune board-sync what-next-inputs
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -23,6 +24,13 @@ bootstrap: ## Clone any missing child repo (needs gh, or falls back to HTTPS git
 	  else git clone https://github.com/$(OWNER)/$$r.git $$r; fi \
 	  || exit 1; \
 	done
+
+# `skills install` rewrites the lock with re-sorted keys; restore the committed bytes.
+skills: ## Install the agent skills pinned in skills-lock.json into .agents/skills/
+	@command -v npx >/dev/null || { echo "make skills: npx (Node.js) is required" >&2; exit 1; }
+	@cp skills-lock.json skills-lock.json.orig && \
+	  npx -y skills@$(SKILLS_CLI_VERSION) install -y </dev/null; rc=$$?; \
+	  mv skills-lock.json.orig skills-lock.json; exit $$rc
 
 sync: ## Fetch all; fast-forward the default branch only when checked out and clean (DRY=1 to preview)
 	@bin/sync $(DRYFLAG) $(REPOS)
