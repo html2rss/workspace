@@ -173,7 +173,7 @@ files. Previous release commit for reference:
 
 Gate: `make ready` green, then open the PR. When an open Dependabot PR bumps
 only html2rss-configs, close it as superseded and link this PR. Watch the
-required checks, squash-merge.
+required checks; with auto-merge armed it merges on green.
 
 ## 4. Web version → Docker Hub
 
@@ -216,13 +216,33 @@ PAT. That token is what makes CI run on the PR: when the secret is missing, the
 workflow falls back to `github.token`, and GitHub does not start workflows for
 events created by that token, so the PR shows no checks.
 
+Act as soon as the next step can start. Both repos allow auto-merge, so arm it the
+moment a PR exists. GitHub then squash-merges when the required checks pass,
+without waiting for this session to wake up:
+
 ```sh
 gh workflow run bump-version.yml -R REPO --ref BRANCH -f version=X.Y.Z
-gh run list -R REPO --workflow bump-version.yml -L 1      # get the run id
+# a fresh dispatch can take seconds to appear: wait for a run newer than the dispatch
+gh run list -R REPO --workflow bump-version.yml -L 1 --json databaseId,createdAt
 gh run watch RUN_ID -R REPO --exit-status                 # run_in_background
-gh pr checks BUMP_BRANCH -R REPO --watch --required       # run_in_background
-gh pr merge BUMP_BRANCH -R REPO --squash --delete-branch
+gh pr merge BUMP_BRANCH -R REPO --auto --squash --delete-branch
+gh pr checks BUMP_BRANCH -R REPO --watch --required --fail-fast   # run_in_background
 ```
+
+Your own lockfile PR (hops 2–3) works the same way: arm `--auto` right after `gh pr create`.
+
+When the background watch exits, act on its result right away:
+
+- Green: confirm `gh pr view BUMP_BRANCH -R REPO --json state` shows `MERGED`
+  (auto-merge can lag a few seconds; Monitor until it does), then start the
+  next hop in the same turn.
+- Red (`--fail-fast` exits on the first failing required check): auto-merge
+  stays armed but never fires. Run `gh pr merge --disable-auto`, read the failed
+  log (`gh run view --log-failed | tail -60`), and report.
+
+Each publish starts a release workflow (`release gem` or `release`). Watch that
+run in the background as well, and when it exits run the gate check from that hop
+immediately: the RubyGems API, or `imagetools inspect`.
 
 - PR exists but has no checks after a minute: the PAT fell back. Close and
   reopen the PR with your own `gh` (`gh pr close` then `gh pr reopen`) to fire
