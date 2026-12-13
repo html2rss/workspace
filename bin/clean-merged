@@ -3,7 +3,9 @@
 # Only agent worktrees nested inside a repo's main checkout (for example .claude/worktrees/
 # or .worktrees/) are candidates. Worktrees anywhere else are operator-owned and always kept,
 # as are the main checkout and its current branch, the worktree this runs from, locked
-# worktrees, and any worktree with uncommitted or untracked changes.
+# worktrees, and any worktree holding uncommitted, untracked, or ignored files (ignored
+# content includes child clones from make bootstrap; untracked counts even when
+# status.showUntrackedFiles=no hides it).
 # A candidate goes when its branch tip is contained in origin's default branch (with commits
 # of its own) or in the head of a merged PR for that branch.
 # --dry-run prints the decisions and writes nothing (no fetch either).
@@ -33,8 +35,11 @@ for repo in "$@"; do
       "$main"/*) ;;
       *) echo "keep  $repo $branch (operator worktree outside the checkout)"; continue ;;
     esac
-    if [ -n "$(git -C "$path" --no-optional-locks status --porcelain)" ]; then
-      echo "keep  $repo $branch (uncommitted changes)"; continue
+    # -unormal overrides status.showUntrackedFiles=no; --ignored catches what worktree remove deletes.
+    dirty=$(git -C "$path" --no-optional-locks status --porcelain --ignored -unormal)
+    if [ -n "$dirty" ]; then
+      if grep -qv '^!! ' <<<"$dirty"; then why='uncommitted or untracked changes'; else why='ignored files'; fi
+      echo "keep  $repo $branch ($why)"; continue
     fi
 
     landed='' why='not landed'
