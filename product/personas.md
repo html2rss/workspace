@@ -25,7 +25,7 @@ The bookmarklet and the docs funnel reader below are **Sam on-ramps**, not extra
 - **Owning surface:** html2rss-web SPA.
 - **Golden path:** Create → token (if needed) → feed workspace (**Feed ready**) → **Copy feed URL**.
 - **Feed workspace:** a created feed opens at `#/result/:token` with **Feed ready**, the feed URL and **Copy** (focused), and its items. **Create another feed** starts over. Refresh or a cold deep link does not rehydrate — an unmatched result returns to create.
-- **Customize** (access token and `CUSTOMIZE_ENABLED`): the same workspace adds **Feed options** below the feed URL, with a preview that updates as controls change. **Update feed URL** signs a new feed token; the old link keeps working. It corrects an almost-right feed (hide items, language and time zone, fetch method, own item selectors); it is not an authoring product.
+- **Customize** (access token and `CUSTOMIZE_ENABLED`): the same workspace adds the Customize controls below the feed URL, with a preview that updates as controls change. **Update feed URL** signs a new feed token; the old link keeps working. It corrects an almost-right feed (hide items, language and time zone, fetch method, own item selectors); it is not an authoring product.
 - **Empty extraction:** with Customize available, the create error (`EXTRACTION_EMPTY`) offers **Customize feed**, which opens the workspace without a feed URL; **Create feed** (or **Create anyway** on severe warnings) mints one, **Back** returns.
 - **Customize off / no token:** empty extraction stays a create error and selector controls stay hidden. Invalid URL and auth stay on create / token.
 - **Non-goal:** Learning YAML, MCP, or directory contribution as a full authoring product through the SPA.
@@ -41,7 +41,7 @@ The bookmarklet and the docs funnel reader below are **Sam on-ramps**, not extra
 
 - **Job:** Agent-driven scrape and durable feed configs for *their* projects (including mass create).
 - **Owning surface:** html2rss gem MCP — articles now via `scrape` / `batch_scrape`; durable YAML via `capture` → `test` → `apply`.
-- **html2rss-web role (optional):** Authenticated `POST /api/v1/feeds` (and catalog read) to store **hosted** feed URLs on an instance. Without `CUSTOMIZE_ENABLED` that endpoint runs auto-source only; its optional `selectors` sign into one feed token, not a durable config; curated YAML reaches an instance through the shared feeds directory (`HTML2RSS_FEEDS_DIR`, the same path for the gem's MCP `apply --save` and for html2rss-web). Selectors belong in MCP first; Customize's `POST /api/v1/feeds/{validate,preview,suggestions}` are not a second MCP.
+- **html2rss-web role (optional):** Authenticated `POST /api/v1/feeds` (and catalog read) to store **hosted** feed URLs on an instance. Without `CUSTOMIZE_ENABLED` that endpoint runs auto-source only and rejects `selectors`; with it, selectors sign into one feed token, not a durable config; curated YAML reaches an instance through the shared feeds directory (`HTML2RSS_FEEDS_DIR`, the same path for the gem's MCP `apply --save` and for html2rss-web). Selectors belong in MCP first; Customize's `POST /api/v1/feeds/{validate,preview,suggestions}` are not a second MCP.
 - **Non-goal:** An SPA batch console, or treating web Customize validate/preview/suggestions as agent tooling.
 
 ## Riley — configs maintainer
