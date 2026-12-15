@@ -346,7 +346,7 @@ v0.38.0. So:
    caught:
 
    ```sh
-   gh release view vX.Y.Z -R html2rss/REPO --json isDraft,isLatest,tagName --jq .
+   gh release list -R html2rss/REPO -L 3 --json tagName,isDraft,isLatest
    gh release view vX.Y.Z -R html2rss/REPO --json body --jq '.body | split("\n")[0]'
    ```
 
