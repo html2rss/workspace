@@ -1,6 +1,8 @@
 # html2rss workspace
 
-Clone this repository once, run `make bootstrap`, and every html2rss repository is checked out side by side.
+The parent checkout for the html2rss repositories: shared chores, planning rules, and agent skills. Clone it once, run `make bootstrap`, and every html2rss repository is checked out side by side.
+
+This is for maintainers and coding agents working across repositories. To use html2rss, start at the [docs site](https://html2rss.github.io).
 
 ## Quick start
 
@@ -30,6 +32,10 @@ Each child repository is its own clone and is ignored by this repository. Work i
 - `make help`: list every target.
 
 Writing targets accept `DRY=1` to preview, for example `make sync DRY=1`.
+
+## Documentation
+
+User docs live on [html2rss.github.io](https://html2rss.github.io). Behavior changes update the docs site in a linked PR; the rule is in [AGENTS.md](AGENTS.md#docs-follow-behavior).
 
 ## Planning
 
