@@ -70,8 +70,7 @@ Do not hand-edit generated artifacts unless the owning workflow explicitly requi
 
 This section owns the rule; each child `AGENTS.md` carries one pointer line to it:
 `- Docs: a change to a user-facing surface (config keys or defaults, env vars or flags, CLI/MCP verbs, feed output, user-visible error kinds, operator signals such as logs, health, metrics) updates its page on https://html2rss.github.io in a linked docs PR. The README is an entry point: keep only what a reader needs before a first run or first PR; depth lives on the docs site. Rule owner: html2rss/workspace AGENTS.md.`
-- Refactors and internal changes are exempt.
-- READMEs are entry points; depth lives on the docs site.
+- Refactors and internal changes are exempt; when unsure, update the page if one exists. The docs PR may merge after the code PR, within the same release.
 - `docs-sync` re-checks the landing-page pitch against core each release.
 
 ## Workspace
