@@ -35,7 +35,7 @@ Product state for the html2rss ecosystem. Personas and the surface that owns eac
 
 ### AI curation and MCP
 
-- When pages need curated configs, use the seven bare MCP verbs: `inspect`, `recon`, `capture`, `validate`, `test`, `apply`, `scrape`. Never use deprecated `*_url` or `*_config` suffixes.
+- When pages need curated configs, use the bare MCP tool names. The curation loop is `inspect`, `recon`, `capture`, `validate`, `test`, `apply` and `scrape`; `batch_scrape`, `batch_inspect` and `batch_recon` run the first three over many URLs; `feeds` and `remove` manage feeds saved with `apply`. The server registers these twelve tools (`html2rss/lib/html2rss/mcp/server/tools.rb`). Never use deprecated `*_url` or `*_config` suffixes.
 - The `html2rss` MCP server combined with the `html2rss-config` skill in `html2rss-configs` (`.agents/skills/html2rss-config`) is the canonical workflow for AI assistants to inspect, capture, test, and ship curated feeds.
 
 ### Documentation and UX quality
