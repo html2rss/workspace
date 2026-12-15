@@ -71,9 +71,10 @@ Strictly sequential:
 
 - Core publish → web bundle update (the RubyGems gate).
 - Lockfile PR merge → web bump dispatch (the workflow branches from `main`).
-- Web notes are finalized after the bump PR merges (release-drafter rewrites the
-  draft on each merge) and before publish.
-- Never two publishes racing on the same repo.
+- Bump PR merge → that merge's `release-drafter.yml` run completes → publish.
+  A publish during that run is reverted to draft (see "Publishing a draft").
+- Never two publishes racing on the same repo, and never a publish racing the
+  drafter.
 
 ## 0. Plan once, then run
 
@@ -131,8 +132,9 @@ Run exactly the hops the answers leave, with no extra confirmation.
 
 Follow `html2rss/AGENTS.md` `## Release`: dispatch `bump-version.yml` on
 `master`, then "Bump PRs and CI" below with branch `release/vX.Y.Z` and required
-checks `Ruby 3.3`, `Ruby 3.4`, `Ruby 4.0`, `lint`. Then publish the draft (see
-"Publishing a draft") in `html2rss/html2rss`, branch `master`.
+checks `Ruby 3.3`, `Ruby 3.4`, `Ruby 4.0`, `lint`. Wait for the drafter run on
+the merge commit, then publish the draft (see "Publishing a draft") in
+`html2rss/html2rss`, branch `master`.
 
 Gate: watch the `release gem` run to `success`, then confirm
 `"version": "X.Y.Z"` from the RubyGems API above. Starting hop 2 earlier makes
@@ -183,7 +185,8 @@ branch `bump-version/vX.Y.Z` and required checks `frontend`, `ruby`,
 `docker-test (false)`, `docker-test (true)`. Merge the hop 2–3 lockfile PR
 first: the bump workflow branches from `main` when dispatched.
 
-Finalize the web notes after the bump PR merges, then publish the web draft in
+Finalize the web notes after the bump PR merges and its drafter run completes,
+then publish the web draft in
 `html2rss/html2rss-web`, branch `main`. Docker tags come from the release tag,
 not `config/version.rb`, so a wrong tag ships a wrongly named image.
 
@@ -250,7 +253,8 @@ immediately: the RubyGems API, or `imagetools inspect`.
 - The bump workflow run fails: stop and report; do not hand-edit the version
   file.
 - Release-drafter (`update_release_draft`) runs on each merge, so the draft body
-  changes after every merge. Notes drafted earlier are provisional.
+  changes after every merge, and a publish during that run is reverted. Notes
+  drafted earlier are provisional.
 
 ## Release notes
 
@@ -303,22 +307,58 @@ Check these before upgrading.
 
 ## Publishing a draft
 
-Release-drafter's draft tag is only a suggestion, and it re-resolves on every
-merge. Look up the current draft and compare its tag with the chosen `vX.Y.Z`:
+Every merge to the default branch starts `release-drafter.yml` (`push`, no
+concurrency group). That run reads the draft, then writes it back with
+`draft: true`, its resolved tag, and its commit-list body. A publish that lands
+between the read and the write is silently reverted: the release returns to
+draft under the drafter's tag with the commit-list body, while the tag and the
+release workflow it fired (gem push, image) remain. This happened with core
+v0.38.0. So:
 
-```sh
-gh release list -R REPO --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'
-```
+1. **Wait for the drafter run on the merge commit.** Take the bump PR's merge
+   SHA and watch the drafter run for it to completion before touching the
+   draft:
 
-Write the notes to a scratch file, then set them, the tag, and the title and
-publish in one call, addressing the draft by its current tag:
+   ```sh
+   SHA=$(gh pr view BUMP_BRANCH -R html2rss/REPO --json mergeCommit --jq .mergeCommit.oid)
+   gh run list -R html2rss/REPO --workflow release-drafter.yml --commit "$SHA" --json databaseId,status
+   gh run watch RUN_ID -R html2rss/REPO --exit-status   # run_in_background
+   ```
 
-```sh
-gh release edit DRAFT_TAG -R html2rss/REPO --tag vX.Y.Z --title vX.Y.Z \
-  --target BRANCH --notes-file NOTES.md --draft=false
-```
+   No run listed yet means it has not started: wait for it; do not publish.
+   Also check that no other drafter run is `in_progress` or `queued` on the
+   repo (`--status in_progress`, `--status queued`).
 
-Confirm with `gh release view vX.Y.Z -R html2rss/REPO --json isDraft,tagName,url`.
+2. **Publish by release id.** Release-drafter's tag is only a suggestion (it
+   re-resolves from labels and is often a patch bump). Address the draft by
+   id, not tag, and set tag, title, target, notes and `draft=false` in one
+   call:
+
+   ```sh
+   ID=$(gh api repos/html2rss/REPO/releases --jq '[.[] | select(.draft)][0].id')
+   gh api -X PATCH repos/html2rss/REPO/releases/$ID -f tag_name=vX.Y.Z \
+     -f name=vX.Y.Z -f target_commitish=BRANCH -F body=@NOTES.md \
+     -F draft=false -F make_latest=true --jq '{tag_name,draft,html_url}'
+   ```
+
+3. **Verify after the release workflow finishes.** Then re-check that the
+   release is still published with your notes, so a late drafter write is
+   caught:
+
+   ```sh
+   gh release view vX.Y.Z -R html2rss/REPO --json isDraft,isLatest,tagName --jq .
+   gh release view vX.Y.Z -R html2rss/REPO --json body --jq '.body | split("\n")[0]'
+   ```
+
+   `release view vX.Y.Z` returning "not found", while a draft exists under
+   another tag, means it was reverted.
+
+**Recovery from a reverted publish.** Re-run step 2 on the reverted draft's id.
+Re-publishing fires the release workflow again. Core's second `release gem`
+run fails with "Repushing of gem versions is not allowed", which is harmless
+because the first push stands; confirm the RubyGems API still shows `X.Y.Z` and
+say so in the report. Web's `release` run rebuilds and re-pushes the same
+Docker tags; let it finish and re-run the `imagetools inspect` gate.
 
 ## Report
 
