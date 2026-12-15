@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://html2rss.github.io/brand/wordmark-on-dark.svg">
+  <img alt="html2rss" src="https://html2rss.github.io/brand/wordmark-on-light.svg" height="48">
+</picture>
+
 # html2rss workspace
 
 The parent checkout for the html2rss repositories: shared chores, planning rules, and agent skills. Clone it once, run `make bootstrap`, and every html2rss repository is checked out side by side.
