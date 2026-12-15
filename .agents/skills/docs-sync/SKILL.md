@@ -107,6 +107,9 @@ All documentation authored under this engine MUST follow these macro principles:
 1. In `target_docs_repo`, check recent commits on the active branch to identify changes already landed.
 2. Read target `AGENTS.md` and package/framework configs to lock in component and styling invariants.
 3. Identify any auto-generated data artifacts (e.g. catalog datasets or generated JSON) that must not be edited manually.
+4. On each core release, re-check every claim in `html2rss.github.io` `src/content/docs/index.mdx` under `#what-it-handles`, and the operator line in `getting-started.mdx`, against core master and web main.
+5. Fix or drop any claim that is no longer true, in the same docs PR.
+6. Add a pitch line for each new web-reachable user-facing value.
 
 ### Phase 3: Layered Documentation Updates
 1. Apply surgical, forward-facing documentation updates matching the architectural tier.
