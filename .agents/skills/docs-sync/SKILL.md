@@ -110,6 +110,9 @@ All documentation authored under this engine MUST follow these macro principles:
 4. On each core release, re-check every claim in `html2rss.github.io` `src/content/docs/index.mdx` under `#what-it-handles`, and the operator line in `getting-started.mdx`, against core master and web main.
 5. Fix or drop any claim that is no longer true, in the same docs PR.
 6. Add a pitch line for each new user-facing value reachable from html2rss-web's paste-URL flow.
+7. Audit every page under `/reference/` against source in the owning repo: every env var, CLI verb and flag, config key, MCP tool and error code named in docs must exist there, and every user-facing one in source must appear in docs. Fix drift in the same docs PR.
+8. In `html2rss.github.io`, run `node scripts/voice-lint.mjs` (also part of `npm run lint`) and fix every hit.
+9. On or after 2027-06-30, delete `/guides/migrate-from-gilcreator/` and add a redirect from it to `/guides/deploy/`.
 
 ### Phase 3: Layered Documentation Updates
 1. Apply surgical, forward-facing documentation updates matching the architectural tier.
