@@ -66,6 +66,13 @@ Treat these as generated outputs with repo-native owner commands:
 
 Do not hand-edit generated artifacts unless the owning workflow explicitly requires it.
 
+### Docs follow behavior
+
+This section owns the rule; each child `AGENTS.md` carries one pointer line to it:
+`- Docs: a change to a user-facing surface (config keys or defaults, env vars or flags, CLI/MCP verbs, feed output, user-visible error kinds, operator signals such as logs, health, metrics) updates its page on https://html2rss.github.io in a linked docs PR. The README is an entry point: keep only what a reader needs before a first run or first PR; depth lives on the docs site. Rule owner: html2rss/workspace AGENTS.md.`
+- Refactors and internal changes are exempt; when unsure, update the page if one exists. The docs PR may merge after the code PR, within the same release.
+- `docs-sync` re-checks the landing-page pitch against core each release.
+
 ## Workspace
 
 This root is itself a repo (`html2rss/workspace`). It owns the make-driven chores across the child repos, the planning-board rules in [.agents/tracker.md](.agents/tracker.md), product notes under `product/`, and shared agent skills (`.agents/skills/`, pinned in `skills-lock.json`). Each child is its own clone and stays gitignored here.
