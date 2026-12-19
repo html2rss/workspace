@@ -12,7 +12,7 @@ html2rss reads pages the way a browser does, following the WHATWG URL, MIME Snif
 - **Signed feed tokens:** `CustomizeSchema::VERSION` becomes 2. Version-1 tokens that carry selectors are rejected with a "recreate this feed" error, because the HTML5 parser can change what selectors match. Version-1 tokens without selectors keep working. This is a one-release exception to the stable-token rule in `AGENTS.md`.
 - **Configs:** run the fetch tests the same day on the old and the new parser, and fix only the configs whose results differ, in the same release.
 - **Meta refresh:** followed only when the page yields no articles and the target is http(s). Each hop counts against `max_redirects`.
-- **`<time datetime>`:** the attribute is parsed strictly against the HTML date microsyntaxes. If it is invalid, the element's visible text is parsed leniently. The attribute is never parsed leniently.
+- **`<time datetime>`:** the attribute is parsed strictly against the HTML date microsyntaxes. If it is invalid, the element's visible text is parsed leniently. The attribute is never parsed leniently. This holds everywhere, including config selectors that read a `<time>` element's `datetime` attribute.
 - **MIME:** follow the spec exactly, sniffing the body only when the header is missing or generic. A mislabeled response fails with a clear error. There is no config override. JSON is decided by the header alone, because the standard has no JSON sniffing rule. `application/xhtml+xml` is read as HTML.
 
 ## Rejected
