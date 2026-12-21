@@ -6,8 +6,7 @@ Read by the `ticket` skill and any agent that files, moves or closes work. This 
 - Board: org Project 3, https://github.com/orgs/html2rss/projects/3 (`--owner html2rss`). It holds open issues and pull requests from html2rss/workspace and every child repo (html2rss, html2rss-configs, html2rss-web, html2rss.github.io, botasaurus-scrape-api, .github).
 - Every new issue and PR goes on the board: `gh project item-add 3 --owner html2rss --url <url>`. `make board-sync` in the workspace catches the rest (`DRY=1` to preview).
 - Status field `Status` owns flow only. Use the existing options; do not edit the field:
-  - `Backlog / No Prio`: untriaged or not started.
-  - `Upcoming deliveries`: picked; the build-now queue.
+  - `Backlog`: not started; the `build-now` label marks what to pick up next.
   - `In progress`: a branch or PR is open.
   - `Done`: closed or merged.
 - Admission is labels, not Status: `build-now` (ready to pick up), `build-later` (not picked up until relabelled `build-now`), `research-further` (needs evidence first). Pick work from the board or `gh issue list --label build-now`.
