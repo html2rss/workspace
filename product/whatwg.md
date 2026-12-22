@@ -7,7 +7,7 @@ html2rss reads pages the way a browser does, following the WHATWG URL, MIME Snif
 - **Done:** core passes vendored web-platform-tests (WPT) data for URL, MIME sniffing, encoding and HTML parsing. Scrape-quality baselines are re-recorded when they move; they don't block.
 - **Release:** one core release with no major bump, then one web gem bump.
 - **Order:** URL first (WPT fixture, `Location` through `Html2rss::Url`, IDN fix in the web URL field). Then MIME sniffing, the HTML5 parser, meta refresh and `<time datetime>`.
-- **URL engine:** `uri-whatwg_parser` replaces Addressable (973 of 987 WPT cases; Addressable passed 607). Loading it replaces stdlib's URI parser for the whole process, so core ships it only after upstream accepts relative input and adds stdlib's escape methods (y-yagi/uri-whatwg_parser#112, #113) and releases its per-thread parser. Fixes go upstream, not into local guards.
+- **URL engine:** `uri-whatwg_parser` replaces Addressable inside `Html2rss::Url` (974 of 987 WPT cases; Addressable passed 607). Loading the gem replaces stdlib's URI parser for the whole process, which breaks other libraries (HTTPX parses `Alt-Svc: h3=":443"` with `URI.parse`). Core therefore restores stdlib's global parser right after loading the gem and uses the WHATWG parser only in `Html2rss::Url` (decided 2026-12-22). The guard goes once upstream offers a non-global mode; the fix is proposed upstream.
 - **HTML parser:** `Nokogiri::HTML5` at every call site, fragments included. Workarounds for the HTML4 parser are deleted. The HTML Standard's tree is the fidelity reference; work on faster engines restarts afterwards, measured against that tree.
 - **Signed feed tokens:** `CustomizeSchema::VERSION` becomes 2. Version-1 tokens that carry selectors are rejected with a "recreate this feed" error, because the HTML5 parser can change what selectors match. Version-1 tokens without selectors keep working. This is a one-release exception to the stable-token rule in `AGENTS.md`.
 - **Configs:** run the fetch tests the same day on the old and the new parser, and fix only the configs whose results differ, in the same release.
@@ -17,8 +17,8 @@ html2rss reads pages the way a browser does, following the WHATWG URL, MIME Snif
 
 ## Rejected
 
+- **Keep the gem as the process-wide URI parser:** it changes `URI.parse` for every library in the process and broke HTTPX on CDN responses.
 - **Keep the libxml2 tree as the fidelity reference (#501):** it measured the HTML Standard engines (lexbor, html5ever) against libxml2's non-standard tree.
-- **Local guard restoring `URI::DEFAULT_PARSER`:** the gem's global install is by design; teaching it stdlib's API upstream fixes it for every user.
 - **Own URL parser:** a maintained WHATWG parser gem exists; fix gaps upstream instead.
 - **Keep Addressable:** RFC 3986 plus hand patches never converges on the WHATWG standard.
 - **Reject all version-1 tokens:** tokens without selectors keep their meaning.
