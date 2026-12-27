@@ -132,7 +132,7 @@ Run exactly the hops the answers leave, with no extra confirmation.
 
 Follow `html2rss/AGENTS.md` `## Release`: dispatch `bump-version.yml` on
 `master`, then "Bump PRs and CI" below with branch `release/vX.Y.Z` and required
-checks `Ruby 3.3`, `Ruby 3.4`, `Ruby 4.0`, `lint`. Wait for the drafter run on
+checks `Ruby 3.3`, `Ruby 3.4`, `Ruby 4.0`, `Ruby 4.1`, `lint`. Wait for the drafter run on
 the merge commit, then publish the draft (see "Publishing a draft") in
 `html2rss/html2rss`, branch `master`.
 
