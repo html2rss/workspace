@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One line per checked-out repo: the host tools it needs (ok, or what is missing), then
 # leftovers to tidy: dirty files, extra worktrees, local branches merged into origin's
-# default branch. Missing tools fail the run; leftovers only warn. Read-only.
+# default branch. Missing tools fail the run; leftovers and a Ruby off core's pin only warn. Read-only.
 # Usage: bin/doctor REPO...
 set -euo pipefail
 
@@ -24,28 +24,25 @@ need_docker() {
   [ "$docker_up" = yes ] || missing+=("docker daemon (start Docker)")
 }
 
-# Core runs the Ruby pinned in its .tool-versions through mise.
-need_core_ruby() {
-  local repo=$1 want got hint
-  need mise
-  have mise || return 0
-  want=$(awk '$1 == "ruby" {print $2}' "$repo/.tool-versions" 2>/dev/null || true)
-  [ -n "$want" ] || { missing+=("ruby pin in $repo/.tool-versions"); return 0; }
-  hint="mise install -C $repo"
-  if ! got=$(MISE_EXEC_AUTO_INSTALL=false mise exec -C "$repo" -- ruby -e 'print RUBY_VERSION' 2>/dev/null); then
-    missing+=("ruby $want ($hint)")
-  elif [ "$got" != "$want" ]; then
-    missing+=("ruby $want (found $got; $hint)")
-  fi
-  MISE_EXEC_AUTO_INSTALL=false mise exec -C "$repo" -- bundle -v >/dev/null 2>&1 || missing+=(bundler)
-}
-
-# Ruby on PATH at least the gemspecs' required_ruby_version (>= 3.3).
-need_ruby33() {
+# Ruby on PATH at least the gemspecs' required_ruby_version (">= 3.3" in html2rss.gemspec
+# and html2rss-configs.gemspec). Runs in $1, so a version manager's shims pick its pin.
+need_ruby() {
+  local dir=${1:-.}
   need ruby
   have ruby || return 0
-  ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3"))' 2>/dev/null ||
-    missing+=("ruby >= 3.3 (found $(ruby -e 'print RUBY_VERSION'))")
+  (cd "$dir" && ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3"))') 2>/dev/null ||
+    missing+=("ruby >= 3.3 (found $(cd "$dir" && ruby -e 'print RUBY_VERSION' 2>/dev/null))")
+}
+
+# Core pins a Ruby in .ruby-version (older checkouts: .tool-versions). Any Ruby that meets the
+# floor runs core, so a different version only warns.
+warn_core_ruby_pin() {
+  local repo=$1 want='' got
+  [ -f "$repo/.ruby-version" ] && want=$(sed -n '1{s/^ruby-//;s/[[:space:]]//g;p;}' "$repo/.ruby-version")
+  [ -n "$want" ] || want=$(awk '$1 == "ruby" {print $2}' "$repo/.tool-versions" 2>/dev/null || true)
+  [ -n "$want" ] && have ruby || return 0
+  got=$(cd "$repo" && ruby -e 'print RUBY_VERSION' 2>/dev/null) || return 0
+  [ "$got" = "$want" ] || warnings+=("ruby=$got (pin $want)")
 }
 
 # Python tools resolved like the botasaurus Makefile: .venv first, then PATH.
@@ -60,7 +57,7 @@ need_botasaurus_python() {
 }
 
 leftovers() {
-  local repo=$1 def dirty worktrees merged log out=()
+  local repo=$1 def dirty worktrees merged log out=("${warnings[@]+"${warnings[@]}"}")
   dirty=$(git -C "$repo" --no-optional-locks status --porcelain | wc -l | tr -d ' ')
   worktrees=$(($(git -C "$repo" worktree list | wc -l) - 1))
   [ "$dirty" -eq 0 ] || out+=("dirty=$dirty")
@@ -82,12 +79,12 @@ for repo in "$@"; do
     printf '%-24s not checked out (make bootstrap)\n' "$(basename "$repo")"; continue
   fi
   name=$(basename "$(git -C "$repo" remote get-url origin)" .git)
-  missing=()
+  missing=() warnings=()
   case "$name" in
     workspace) need git gh npx ;;
-    html2rss) need_core_ruby "$repo"; need shellcheck ;;
+    html2rss) need_ruby "$repo"; warn_core_ruby_pin "$repo"; need bundle shellcheck ;;
     html2rss-web) need_docker ;;
-    html2rss-configs) need_ruby33; need bundle node yamllint ;;
+    html2rss-configs) need_ruby "$repo"; need bundle node yamllint ;;
     html2rss.github.io) need node npm ;;
     botasaurus-scrape-api) need_docker; need_botasaurus_python "$repo" ;;
   esac
