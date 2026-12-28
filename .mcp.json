@@ -2,9 +2,10 @@
   "mcpServers": {
     "html2rss": {
       "command": "sh",
-      "args": ["-c", "cd \"$CLAUDE_PROJECT_DIR/html2rss\" && exec mise exec -- bundle exec exe/html2rss mcp"],
+      "args": ["-c", "cd \"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")/html2rss\" && exec mise exec -- bundle exec exe/html2rss mcp"],
       "env": {
-        "BOTASAURUS_SCRAPER_URL": "${BOTASAURUS_SCRAPER_URL:-}"
+        "BOTASAURUS_SCRAPER_URL": "${BOTASAURUS_SCRAPER_URL:-}",
+        "MISE_EXEC_AUTO_INSTALL": "false"
       }
     }
   }
