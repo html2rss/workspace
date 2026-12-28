@@ -26,16 +26,37 @@ need_docker() {
 
 # Core runs the Ruby pinned in its .tool-versions through mise.
 need_core_ruby() {
-  local repo=$1 want got
+  local repo=$1 want got hint
   need mise
   have mise || return 0
-  want=$(awk '$1 == "ruby" {print $2}' "$repo/.tool-versions")
+  want=$(awk '$1 == "ruby" {print $2}' "$repo/.tool-versions" 2>/dev/null || true)
+  [ -n "$want" ] || { missing+=("ruby pin in $repo/.tool-versions"); return 0; }
+  hint="mise install -C $repo"
   if ! got=$(MISE_EXEC_AUTO_INSTALL=false mise exec -C "$repo" -- ruby -e 'print RUBY_VERSION' 2>/dev/null); then
-    missing+=("ruby $want (mise install -C $repo)")
+    missing+=("ruby $want ($hint)")
   elif [ "$got" != "$want" ]; then
-    missing+=("ruby $want (found $got)")
+    missing+=("ruby $want (found $got; $hint)")
   fi
   MISE_EXEC_AUTO_INSTALL=false mise exec -C "$repo" -- bundle -v >/dev/null 2>&1 || missing+=(bundler)
+}
+
+# Ruby on PATH at least the gemspecs' required_ruby_version (>= 3.3).
+need_ruby33() {
+  need ruby
+  have ruby || return 0
+  ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3"))' 2>/dev/null ||
+    missing+=("ruby >= 3.3 (found $(ruby -e 'print RUBY_VERSION'))")
+}
+
+# Python tools resolved like the botasaurus Makefile: .venv first, then PATH.
+need_botasaurus_python() {
+  local repo=$1 py ruff
+  py=python3; [ -x "$repo/.venv/bin/python3" ] && py=$repo/.venv/bin/python3
+  ruff=ruff; [ -x "$repo/.venv/bin/ruff" ] && ruff=$repo/.venv/bin/ruff
+  if ! have "$py"; then missing+=(python3); return 0; fi
+  have "$ruff" || missing+=(ruff)
+  "$py" -c 'import pyright' 2>/dev/null || missing+=(pyright)
+  "$py" -c 'import yaml' 2>/dev/null || missing+=(PyYAML)
 }
 
 leftovers() {
@@ -57,26 +78,25 @@ leftovers() {
 }
 
 for repo in "$@"; do
-  [ -e "$repo/.git" ] || continue
+  if [ ! -e "$repo/.git" ]; then
+    printf '%-24s not checked out (make bootstrap)\n' "$(basename "$repo")"; continue
+  fi
   name=$(basename "$(git -C "$repo" remote get-url origin)" .git)
   missing=()
-  note=
   case "$name" in
-    workspace)
-      need git npx
-      have gh || note='  (gh optional: missing; bootstrap falls back to git clone)' ;;
-    html2rss) need_core_ruby "$repo" ;;
+    workspace) need git gh npx ;;
+    html2rss) need_core_ruby "$repo"; need shellcheck ;;
     html2rss-web) need_docker ;;
-    html2rss-configs) need ruby bundle node yamllint ;;
+    html2rss-configs) need_ruby33; need bundle node yamllint ;;
     html2rss.github.io) need node npm ;;
-    botasaurus-scrape-api) need_docker; need python3 ;;
+    botasaurus-scrape-api) need_docker; need_botasaurus_python "$repo" ;;
   esac
   if [ ${#missing[@]} -eq 0 ]; then
     result=ok
   else
     result="missing $(printf '%s, ' "${missing[@]}")"; result=${result%, }; status=1
   fi
-  printf '%-24s %s%s%s\n' "$name" "$result" "$note" "$(leftovers "$repo")"
+  printf '%-24s %s%s\n' "$name" "$result" "$(leftovers "$repo")"
 done
 
 exit "$status"

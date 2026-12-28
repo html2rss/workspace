@@ -15,7 +15,7 @@ This is the starting point for contributors, humans and coding agents alike. To 
 git clone https://github.com/html2rss/workspace html2rss && cd html2rss && make bootstrap && make doctor
 ```
 
-`make doctor` checks the host tools each repository needs and lists leftovers to tidy. The full setup, prerequisites per repository, and the loop for finishing a change are on [Development setup](https://html2rss.github.io/get-involved/development-setup/).
+`make doctor` checks the host tools each repository needs, including `gh`, which `make clean-merged` calls, and lists leftovers to tidy. The full setup, prerequisites per repository, and the loop for finishing a change are on [Development setup](https://html2rss.github.io/get-involved/development-setup/).
 
 If you work with an AI coding agent, run `make skills` to install the agent skills pinned in `skills-lock.json`. The committed `.mcp.json` registers the html2rss MCP server from your local `html2rss` checkout.
 
