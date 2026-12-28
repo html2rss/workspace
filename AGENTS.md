@@ -82,6 +82,7 @@ This root is itself a repo (`html2rss/workspace`). It owns the make-driven chore
 - Product doctrine (mental model, golden path, interaction budget) lives in [.agents/product.md](.agents/product.md); the `product-owner` skill reads it.
 - Incident playbooks live in `.agents/playbooks/`; the `triage` skill loads the one whose signals match.
 - `make bootstrap` clones any missing child repo. `make sync` fetches every repo and fast-forwards a default branch only when it is checked out and clean; it never switches branches or touches dirty trees. `make status` prints branch, ahead/behind, dirty count, and worktree count per repo. `make help` lists the rest; writing targets accept `DRY=1`.
+- Contributor setup (docs site entry, `make doctor`, committed `.mcp.json`) is decided in [product/dev-setup.md](product/dev-setup.md).
 - Workspace changes land by pull request, like every child repo; the bootstrap commit was the only direct push to `main`.
 - Skills listed in `skills-lock.json` are installed, not committed: `make skills` installs each from the source and commit pinned in the lock (run it after a fresh clone so the `.claude/skills/` links resolve). `docs-sync` and `release-chain` are owned here and tracked.
 

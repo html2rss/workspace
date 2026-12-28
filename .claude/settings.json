@@ -6,6 +6,7 @@
       "Bash(make)",
       "Bash(make help)",
       "Bash(make status)",
+      "Bash(make doctor)",
       "Bash(make what-next-inputs)",
       "Bash(make sync DRY=1)",
       "Bash(DRY=1 make sync)",
