@@ -7,15 +7,17 @@
 
 The parent checkout for the html2rss repositories: shared chores, planning rules, and agent skills. Clone it once, run `make bootstrap`, and every html2rss repository is checked out side by side.
 
-This is for maintainers and coding agents working across repositories. To use html2rss, start at the [docs site](https://html2rss.github.io).
+This is the starting point for contributors, humans and coding agents alike. To use html2rss, start at the [docs site](https://html2rss.github.io).
 
 ## Quick start
 
 ```sh
-git clone https://github.com/html2rss/workspace html2rss && cd html2rss && make bootstrap
+git clone https://github.com/html2rss/workspace html2rss && cd html2rss && make bootstrap && make doctor
 ```
 
-Run `make skills` only if you work with an AI coding agent. It installs the agent skills pinned in `skills-lock.json`.
+`make doctor` checks the host tools each repository needs and lists leftovers to tidy. The full setup, prerequisites per repository, and the loop for finishing a change are on [Development setup](https://html2rss.github.io/get-involved/development-setup/).
+
+If you work with an AI coding agent, run `make skills` to install the agent skills pinned in `skills-lock.json`. The committed `.mcp.json` registers the html2rss MCP server from your local `html2rss` checkout.
 
 Each child repository is its own clone and is ignored by this repository. Work inside the child repo your change belongs to, and follow its own contributor guide.
 
@@ -32,6 +34,7 @@ Each child repository is its own clone and is ignored by this repository. Work i
 
 ## Everyday commands
 
+- `make doctor`: host tools per repository (fails when one is missing), plus leftovers.
 - `make status`: branch, ahead/behind, dirty files, and worktree count per repository.
 - `make sync`: fetch everything, and fast-forward a default branch only when it is checked out and clean.
 - `make help`: list every target.
@@ -54,7 +57,8 @@ Read the [contributing guide](https://github.com/html2rss/.github/blob/main/CONT
 
 - `Makefile`: the chores listed by `make help`.
 - `bin/`: scripts behind the Makefile targets.
-- `product/`: product notes, starting with [personas](product/personas.md).
+- `.mcp.json`: the html2rss MCP server for coding agents, run from the local core checkout.
+- `product/`: product notes, starting with [personas](product/personas.md) and [development setup decisions](product/dev-setup.md).
 - `.agents/`: planning-board rules, product doctrine, and shared agent skills.
 - `AGENTS.md`: the guide for coding agents; it also holds the cross-repo rules.
 
