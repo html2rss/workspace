@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# One line per checked-out repo: the host tools it needs (ok, or what is missing), then
+# leftovers to tidy: dirty files, extra worktrees, local branches merged into origin's
+# default branch. Missing tools fail the run; leftovers only warn. Read-only.
+# Usage: bin/doctor REPO...
+set -euo pipefail
+
+bin=$(cd "$(dirname "$0")" && pwd)
+status=0
+docker_up=
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Appends to $missing each named tool that is not on PATH.
+need() {
+  local tool
+  for tool in "$@"; do have "$tool" || missing+=("$tool"); done
+}
+
+need_docker() {
+  need docker
+  have docker || return 0
+  [ -n "$docker_up" ] || { docker info >/dev/null 2>&1 && docker_up=yes || docker_up=no; }
+  [ "$docker_up" = yes ] || missing+=("docker daemon (start Docker)")
+}
+
+# Core runs the Ruby pinned in its .tool-versions through mise.
+need_core_ruby() {
+  local repo=$1 want got
+  need mise
+  have mise || return 0
+  want=$(awk '$1 == "ruby" {print $2}' "$repo/.tool-versions")
+  if ! got=$(MISE_EXEC_AUTO_INSTALL=false mise exec -C "$repo" -- ruby -e 'print RUBY_VERSION' 2>/dev/null); then
+    missing+=("ruby $want (mise install -C $repo)")
+  elif [ "$got" != "$want" ]; then
+    missing+=("ruby $want (found $got)")
+  fi
+  MISE_EXEC_AUTO_INSTALL=false mise exec -C "$repo" -- bundle -v >/dev/null 2>&1 || missing+=(bundler)
+}
+
+leftovers() {
+  local repo=$1 def dirty worktrees merged out=()
+  dirty=$(git -C "$repo" --no-optional-locks status --porcelain | wc -l | tr -d ' ')
+  worktrees=$(($(git -C "$repo" worktree list | wc -l) - 1))
+  [ "$dirty" -eq 0 ] || out+=("dirty=$dirty")
+  [ "$worktrees" -eq 0 ] || out+=("worktrees=+$worktrees")
+  if def=$("$bin/default-branch" "$repo" 2>/dev/null) && git -C "$repo" rev-parse -q --verify "origin/$def" >/dev/null; then
+    merged=$(git -C "$repo" for-each-ref --merged "origin/$def" --format='%(refname:short)' refs/heads |
+      grep -vxF "$def" | paste -sd, - || true)
+    [ -z "$merged" ] || out+=("merged=$merged")
+  fi
+  [ ${#out[@]} -eq 0 ] || printf '  warn: %s' "${out[*]}"
+}
+
+for repo in "$@"; do
+  [ -e "$repo/.git" ] || continue
+  name=$(basename "$(git -C "$repo" remote get-url origin)" .git)
+  missing=()
+  note=
+  case "$name" in
+    workspace)
+      need git npx
+      have gh || note='  (gh optional: missing; bootstrap falls back to git clone)' ;;
+    html2rss) need_core_ruby "$repo" ;;
+    html2rss-web) need_docker ;;
+    html2rss-configs) need ruby bundle node yamllint ;;
+    html2rss.github.io) need node npm ;;
+    botasaurus-scrape-api) need_docker; need python3 ;;
+  esac
+  if [ ${#missing[@]} -eq 0 ]; then
+    result=ok
+  else
+    result="missing $(printf '%s, ' "${missing[@]}")"; result=${result%, }; status=1
+  fi
+  printf '%-24s %s%s%s\n' "$name" "$result" "$note" "$(leftovers "$repo")"
+done
+
+exit "$status"
