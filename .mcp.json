@@ -4,7 +4,7 @@
       "command": "sh",
       "args": [
         "-c",
-        "cd \"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")/html2rss\" || exit 1; t=; command -v timeout >/dev/null && t=\"timeout 5\"; p=$($t \"${SHELL:-/bin/sh}\" -lic 'printf \"\\n%s\\n\" \"$PATH\"' 2>/dev/null </dev/null | tail -n 1); case $p in /*) PATH=$p ;; esac; export PATH; exec bundle exec exe/html2rss mcp"
+        "cd \"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")/html2rss\" || exit 1; probe='printf \"\\n%s\\n\" \"$PATH\"'; p=; if command -v perl >/dev/null; then p=$(perl -MPOSIX -e '$c = fork // exit 1; if (!$c) { POSIX::setsid(); exec @ARGV; POSIX::_exit(127) } $SIG{ALRM} = sub { kill 9, -$c; exit 1 }; alarm 5; waitpid $c, 0; exit($? >> 8)' \"${SHELL:-/bin/sh}\" -lic \"$probe\" </dev/null 2>/dev/null | tail -n 1); fi; case $p in /*) PATH=$p ;; esac; export PATH; exec bundle exec exe/html2rss mcp"
       ],
       "env": {
         "BOTASAURUS_SCRAPER_URL": "${BOTASAURUS_SCRAPER_URL:-}"

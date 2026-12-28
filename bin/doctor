@@ -31,7 +31,7 @@ need_ruby() {
   need ruby
   have ruby || return 0
   (cd "$dir" && ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3"))') 2>/dev/null ||
-    missing+=("ruby >= 3.3 (found $(cd "$dir" && ruby -e 'print RUBY_VERSION' 2>/dev/null))")
+    missing+=("ruby >= 3.3 (found $(cd "$dir" && ruby -e 'print RUBY_VERSION' 2>/dev/null || echo not installed))")
 }
 
 # Core pins a Ruby in .ruby-version (older checkouts: .tool-versions). Any Ruby that meets the
@@ -42,7 +42,8 @@ warn_core_ruby_pin() {
   [ -n "$want" ] || want=$(awk '$1 == "ruby" {print $2}' "$repo/.tool-versions" 2>/dev/null || true)
   [ -n "$want" ] && have ruby || return 0
   got=$(cd "$repo" && ruby -e 'print RUBY_VERSION' 2>/dev/null) || return 0
-  [ "$got" = "$want" ] || warnings+=("ruby=$got (pin $want)")
+  # A partial pin such as 4.1 matches 4.1.0.
+  case $got in "$want" | "$want".*) ;; *) warnings+=("ruby=$got (pin $want)") ;; esac
 }
 
 # Python tools resolved like the botasaurus Makefile: .venv first, then PATH.
