@@ -32,7 +32,7 @@ skills: ## Install the agent skills pinned in skills-lock.json into .agents/skil
 	  npx -y skills@$(SKILLS_CLI_VERSION) install -y </dev/null; rc=$$?; \
 	  mv skills-lock.json.orig skills-lock.json; exit $$rc
 
-doctor: ## Check host tools each repo needs (fails when one is missing) and warn about leftovers
+doctor: ## Check host prerequisites per repo (fails when one is missing) and warn about leftovers
 	@bin/doctor $(REPOS)
 
 sync: ## Fetch all; fast-forward the default branch only when checked out and clean (DRY=1 to preview)

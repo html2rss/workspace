@@ -7,7 +7,7 @@ Every contributor, human or coding agent, starts from this workspace. The [Devel
 - **Entry:** Development setup starts every contributor with `git clone` of the workspace and `make bootstrap`, then sends them to the repo their change belongs to. The docs page owns the depth; the workspace README is the entry point and links there.
 - **Single repo:** the page keeps one line for contributors who only need one repo, such as a single config fix in `html2rss-configs`.
 - **Prerequisites:** one table, one row per repo, naming the host tools it needs.
-- **`make doctor`:** checks those tools, a running Docker daemon, and core's Ruby version from `html2rss/.tool-versions` through mise. It also warns about leftovers per repo: dirty files, extra worktrees, local branches merged into origin's default branch. It exits non-zero only when a tool is missing.
+- **`make doctor`:** checks those tools, a running Docker daemon, and core's Ruby version from `html2rss/.tool-versions` through mise. It also warns about leftovers per repo: dirty files, extra worktrees, local branches merged into origin's default branch. It exits non-zero only when a prerequisite (tool, daemon, Ruby version) is missing.
 - **MCP:** the committed `.mcp.json` registers the `html2rss` MCP server and runs the workspace's own core checkout. `BOTASAURUS_SCRAPER_URL` passes through from the shell; core treats an empty value as unset.
 - **Devcontainers:** deleted in `html2rss` and `html2rss.github.io`.
 - **Core and web together:** no section until a local-core mount in web's Docker dev setup is verified.

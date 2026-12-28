@@ -34,7 +34,7 @@ Each child repository is its own clone and is ignored by this repository. Work i
 
 ## Everyday commands
 
-- `make doctor`: host tools per repository (fails when one is missing), plus leftovers.
+- `make doctor`: host prerequisites per repository (fails when one is missing), plus leftovers.
 - `make status`: branch, ahead/behind, dirty files, and worktree count per repository.
 - `make sync`: fetch everything, and fast-forward a default branch only when it is checked out and clean.
 - `make help`: list every target.

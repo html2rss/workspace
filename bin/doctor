@@ -39,14 +39,18 @@ need_core_ruby() {
 }
 
 leftovers() {
-  local repo=$1 def dirty worktrees merged out=()
+  local repo=$1 def dirty worktrees merged log out=()
   dirty=$(git -C "$repo" --no-optional-locks status --porcelain | wc -l | tr -d ' ')
   worktrees=$(($(git -C "$repo" worktree list | wc -l) - 1))
   [ "$dirty" -eq 0 ] || out+=("dirty=$dirty")
   [ "$worktrees" -eq 0 ] || out+=("worktrees=+$worktrees")
   if def=$("$bin/default-branch" "$repo" 2>/dev/null) && git -C "$repo" rev-parse -q --verify "origin/$def" >/dev/null; then
+    # Same rule as bin/clean-merged: a branch with only a creation reflog has no commits yet.
     merged=$(git -C "$repo" for-each-ref --merged "origin/$def" --format='%(refname:short)' refs/heads |
-      grep -vxF "$def" | paste -sd, - || true)
+      grep -vxF "$def" | while read -r branch; do
+        log=$(git -C "$repo" reflog show --format=%gs "refs/heads/$branch" 2>/dev/null || true)
+        if grep -Eq '^(commit|merge|cherry-pick|rebase|pull|reset)' <<<"$log"; then echo "$branch"; fi
+      done | paste -sd, - || true)
     [ -z "$merged" ] || out+=("merged=$merged")
   fi
   [ ${#out[@]} -eq 0 ] || printf '  warn: %s' "${out[*]}"
